@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "3.4.0";
+  const APP_VERSION = "3.4.1";
   const STORAGE_KEY = "releasetrack_state_v1";
   const THEME_KEY = "releasetrack_theme_v1";
   const SWIPE_HINT_KEY = "releasetrack_swipe_hint_v1";
@@ -598,8 +598,9 @@
             startDate: s.startDate || "",
             endDate: s.endDate || "",
             status: ["planning", "active", "completed"].includes(s.status) ? s.status : "planning",
+            updatedAt: s.updatedAt || parsed.updatedAt || new Date().toISOString(),
           }))
-        : createStarterSprints().sprints,
+        : [],
       sprintTasks: Array.isArray(parsed.sprintTasks)
         ? parsed.sprintTasks.map((t) => ({
             id: t.id || uid("st"),
@@ -615,11 +616,64 @@
             notes: String(t.notes || ""),
             createdAt: t.createdAt || Date.now(),
             completedAt: t.completedAt || null,
+            updatedAt: t.updatedAt || parsed.updatedAt || new Date().toISOString(),
           }))
-        : Array.isArray(parsed.sprints)
-          ? []
-          : createStarterSprints().sprintTasks,
+        : [],
+      deletedIds: parsed.deletedIds && typeof parsed.deletedIds === "object" ? parsed.deletedIds : {},
     };
+  }
+
+  function markDeleted(id) {
+    if (!id) return;
+    if (!state.deletedIds || typeof state.deletedIds !== "object") state.deletedIds = {};
+    state.deletedIds[id] = Date.now();
+    // Prune tombstones older than 30 days
+    const cutoff = Date.now() - 30 * 86400000;
+    Object.keys(state.deletedIds).forEach((k) => {
+      if (state.deletedIds[k] < cutoff) delete state.deletedIds[k];
+    });
+  }
+
+  function mergeCollection(localArr, remoteArr, deletedMap, localFallbackTs, remoteFallbackTs) {
+    const byId = new Map();
+    const toMs = (val, fallback) => {
+      const n = new Date(val || fallback || 0).getTime();
+      return Number.isFinite(n) ? n : 0;
+    };
+    (remoteArr || []).forEach((item) => {
+      if (!item || !item.id) return;
+      const delTs = deletedMap[item.id] || 0;
+      const itemTs = toMs(item.updatedAt || item.createdAt, remoteFallbackTs);
+      if (delTs && delTs >= itemTs) return;
+      byId.set(item.id, { item, ts: itemTs });
+    });
+    (localArr || []).forEach((item) => {
+      if (!item || !item.id) return;
+      const delTs = deletedMap[item.id] || 0;
+      const itemTs = toMs(item.updatedAt || item.createdAt, localFallbackTs);
+      if (delTs && delTs >= itemTs) return;
+      const prev = byId.get(item.id);
+      if (!prev || itemTs >= prev.ts) {
+        byId.set(item.id, { item, ts: itemTs });
+      }
+    });
+    return Array.from(byId.values()).map((x) => x.item);
+  }
+
+  function mergeStates(local, remote, remoteUpdatedAt) {
+    const deletedIds = { ...(remote.deletedIds || {}), ...(local.deletedIds || {}) };
+    const lTs = local.updatedAt || new Date().toISOString();
+    const rTs = remoteUpdatedAt || remote.updatedAt || 0;
+    return normalizeState({
+      version: 1,
+      updatedAt: new Date(Math.max(new Date(lTs).getTime() || 0, new Date(rTs).getTime() || 0, Date.now())).toISOString(),
+      versions: mergeCollection(local.versions, remote.versions, deletedIds, lTs, rTs),
+      items: mergeCollection(local.items, remote.items, deletedIds, lTs, rTs),
+      personalTasks: mergeCollection(local.personalTasks, remote.personalTasks, deletedIds, lTs, rTs),
+      sprints: mergeCollection(local.sprints, remote.sprints, deletedIds, lTs, rTs),
+      sprintTasks: mergeCollection(local.sprintTasks, remote.sprintTasks, deletedIds, lTs, rTs),
+      deletedIds,
+    });
   }
 
   function loadState() {
@@ -1618,6 +1672,7 @@
       p.doneAt = null;
       showToast("Task reopened", "Undo", undoLast);
     }
+    p.updatedAt = new Date().toISOString();
     saveState();
     render();
   }
@@ -1625,6 +1680,7 @@
   function deletePersonalTask(id) {
     snapshotForUndo();
     haptic(16);
+    markDeleted(id);
     state.personalTasks = (state.personalTasks || []).filter((x) => x.id !== id);
     saveState();
     render();
@@ -1957,6 +2013,7 @@
       spawnConfetti(fxX, fxY);
       showToast(`Marked ${STATUS_META[item.status].label}`, "Undo", undoLast);
     }
+    item.updatedAt = new Date().toISOString();
     saveState();
     render();
   }
@@ -1965,6 +2022,7 @@
     if (!getItemById(id)) return;
     snapshotForUndo();
     haptic(18);
+    markDeleted(id);
     state.items = state.items.filter((i) => i.id !== id);
     if (ui.selectedItemId === id) closeDrawer();
     saveState();
@@ -2734,6 +2792,7 @@
         const val = node.value;
         if (prop === "title" && !val.trim()) return;
         item[prop] = prop === "title" ? val.trim() : val;
+        item.updatedAt = new Date().toISOString();
         saveState();
         if (rerenderAll) render();
       });
@@ -2818,6 +2877,7 @@
         "Delete version",
         () => {
           snapshotForUndo();
+          markDeleted(id);
           state.versions = state.versions.filter((x) => x.id !== id);
           state.items.forEach((i) => {
             if (i.versionId === id) i.versionId = "";
@@ -3138,7 +3198,7 @@
     }, 30000);
   }
 
-  function scheduleCloudPush() {
+  function scheduleCloudPush(immediate = false) {
     if (!syncConfig || !syncConfig.enabled || !window.ReleaseCloudSync) return;
     syncConfig.pendingPush = true;
     window.ReleaseCloudSync.saveConfig(syncConfig);
@@ -3150,7 +3210,19 @@
 
     clearTimeout(syncPushTimer);
     setSyncUI("syncing", "Saving to cloud…");
-    syncPushTimer = setTimeout(() => runCloudSync("push"), 1100);
+    if (immediate) {
+      runCloudSync("auto");
+    } else {
+      syncPushTimer = setTimeout(() => runCloudSync("auto"), 350);
+    }
+  }
+
+  function syncCountsLabel() {
+    const sp = (state.sprints || []).length;
+    const st = (state.sprintTasks || []).length;
+    const it = (state.items || []).length;
+    const pt = (state.personalTasks || []).length;
+    return `${it} items · ${st} sprint tasks (${sp} sprints) · ${pt} personal`;
   }
 
   async function runCloudSync(mode = "auto") {
@@ -3195,41 +3267,64 @@
         return;
       }
 
-      // Auto mode: compare timestamps safely
+      // Auto mode: smart per-item union merge so edits across devices never wipe each other
       if (!remote || !remote.data) {
         const res = await CS.pushWorkspace(syncConfig, state);
         syncConfig.lastSyncedAt = res.updated_at || new Date().toISOString();
         syncConfig.pendingPush = false;
         CS.saveConfig(syncConfig);
-        setSyncUI("synced", `Initialized cloud workspace "${syncConfig.workspaceId}".`);
+        setSyncUI("synced", `Initialized "${syncConfig.workspaceId}" · ${syncCountsLabel()}.`);
         return;
       }
 
-      const remoteTime = new Date(remote.updated_at || remote.data.updatedAt || 0).getTime();
-      const localTime = new Date(state.updatedAt || 0).getTime();
+      const remoteState = normalizeState(remote.data);
+      const localPending = Boolean(syncConfig.pendingPush);
 
-      if (syncConfig.pendingPush && localTime >= remoteTime) {
+      if (localPending) {
+        // Merge local pending changes WITH remote instead of dropping either side
+        state = mergeStates(state, remoteState, remote.updated_at);
         const res = await CS.pushWorkspace(syncConfig, state);
-        syncConfig.lastSyncedAt = res.updated_at || new Date().toISOString();
-        syncConfig.pendingPush = false;
-        CS.saveConfig(syncConfig);
-        setSyncUI("synced", `Synced "${syncConfig.workspaceId}" · ${formatTimeAgo(syncConfig.lastSyncedAt)}.`);
-      } else if (remoteTime > localTime + 500) {
-        snapshotForUndo();
-        state = normalizeState(remote.data);
-        state.updatedAt = remote.updated_at || new Date().toISOString();
+        state.updatedAt = res.updated_at || state.updatedAt;
         saveState({ skipSync: true, skipTimestamp: true });
         syncConfig.lastSyncedAt = state.updatedAt;
         syncConfig.pendingPush = false;
         CS.saveConfig(syncConfig);
         render();
-        setSyncUI("synced", `Updated from cloud · ${formatTimeAgo(syncConfig.lastSyncedAt)}.`);
-        showToast("Latest changes synced from cloud");
+        setSyncUI("synced", `Synced "${syncConfig.workspaceId}" · ${syncCountsLabel()} · ${formatTimeAgo(syncConfig.lastSyncedAt)}.`);
       } else {
-        syncConfig.lastSyncedAt = new Date().toISOString();
-        syncConfig.pendingPush = false;
-        CS.saveConfig(syncConfig);
-        setSyncUI("synced", `Synced "${syncConfig.workspaceId}" · ${formatTimeAgo(syncConfig.lastSyncedAt)}.`);
+        const remoteTime = new Date(remote.updated_at || remote.data.updatedAt || 0).getTime();
+        const localTime = new Date(state.updatedAt || 0).getTime();
+        const remoteHasMissingSprints =
+          !Array.isArray(remote.data.sprints) && (state.sprints || []).length > 0;
+        const remoteHasMissingSprintTasks =
+          !Array.isArray(remote.data.sprintTasks) && (state.sprintTasks || []).length > 0;
+
+        if (remoteHasMissingSprints || remoteHasMissingSprintTasks) {
+          // Keep local sprint data if an older client pushed without sprint arrays
+          state = mergeStates(state, remoteState, remote.updated_at);
+          const res = await CS.pushWorkspace(syncConfig, state);
+          state.updatedAt = res.updated_at || state.updatedAt;
+          saveState({ skipSync: true, skipTimestamp: true });
+          syncConfig.lastSyncedAt = state.updatedAt;
+          CS.saveConfig(syncConfig);
+          render();
+          setSyncUI("synced", `Synced "${syncConfig.workspaceId}" · ${syncCountsLabel()} · ${formatTimeAgo(syncConfig.lastSyncedAt)}.`);
+        } else if (remoteTime > localTime + 200) {
+          snapshotForUndo();
+          state = mergeStates(state, remoteState, remote.updated_at);
+          state.updatedAt = remote.updated_at || state.updatedAt;
+          saveState({ skipSync: true, skipTimestamp: true });
+          syncConfig.lastSyncedAt = state.updatedAt;
+          syncConfig.pendingPush = false;
+          CS.saveConfig(syncConfig);
+          render();
+          setSyncUI("synced", `Updated from cloud · ${syncCountsLabel()} · ${formatTimeAgo(syncConfig.lastSyncedAt)}.`);
+        } else {
+          syncConfig.lastSyncedAt = new Date().toISOString();
+          syncConfig.pendingPush = false;
+          CS.saveConfig(syncConfig);
+          setSyncUI("synced", `Synced "${syncConfig.workspaceId}" · ${syncCountsLabel()} · ${formatTimeAgo(syncConfig.lastSyncedAt)}.`);
+        }
       }
     } catch (err) {
       setSyncUI("error", "Cloud sync paused — local data is safe.", err?.message || "Sync error.");
@@ -3307,9 +3402,20 @@
       if (syncConfig && syncConfig.enabled) runCloudSync("auto");
     });
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "hidden") {
+        if (syncConfig && syncConfig.enabled && syncConfig.pendingPush && navigator.onLine) {
+          clearTimeout(syncPushTimer);
+          runCloudSync("auto");
+        }
+      } else if (document.visibilityState === "visible") {
         if (swRegistration) swRegistration.update().catch(() => {});
         if (syncConfig && syncConfig.enabled) runCloudSync("auto");
+      }
+    });
+    window.addEventListener("pagehide", () => {
+      if (syncConfig && syncConfig.enabled && syncConfig.pendingPush && navigator.onLine) {
+        clearTimeout(syncPushTimer);
+        runCloudSync("auto");
       }
     });
   }
@@ -3741,6 +3847,7 @@
       p.reminderTime = el.peReminder.value;
       p.notes = el.peNotes.value.trim();
       p.repeatDaily = ui.peDaily;
+      p.updatedAt = new Date().toISOString();
       saveState();
       closePersonalEditSheet();
       render();
@@ -4324,6 +4431,7 @@
         notes: "",
         createdAt: Date.now(),
         completedAt: null,
+        updatedAt: new Date().toISOString(),
       });
       el.stQuickTitle.value = "";
       el.stQuickRef.value = "";
@@ -4360,12 +4468,12 @@
       };
       if (ui.editingSprintId) {
         const sp = getSprintById(ui.editingSprintId);
-        if (sp) Object.assign(sp, data);
+        if (sp) Object.assign(sp, data, { updatedAt: new Date().toISOString() });
         showToast(`${name} updated`);
       } else {
         const id = uid("sp");
         if (!Array.isArray(state.sprints)) state.sprints = [];
-        state.sprints.unshift({ id, ...data });
+        state.sprints.unshift({ id, ...data, updatedAt: new Date().toISOString() });
         ui.activeSprintId = id;
         showToast(`${name} created`);
       }
@@ -4385,7 +4493,9 @@
         "Delete sprint",
         () => {
           snapshotForUndo();
+          markDeleted(id);
           state.sprints = state.sprints.filter((s) => s.id !== id);
+          state.sprintTasks.filter((t) => t.sprintId === id).forEach((t) => markDeleted(t.id));
           state.sprintTasks = state.sprintTasks.filter((t) => t.sprintId !== id);
           ui.activeSprintId = "auto";
           saveState();
@@ -4420,6 +4530,7 @@
       } else if (t.status !== "done") {
         t.completedAt = null;
       }
+      t.updatedAt = new Date().toISOString();
       saveState();
       el.sprintTaskSheet.hidden = true;
       render();
@@ -4430,6 +4541,7 @@
       const id = ui.editingSprintTaskId;
       if (!id) return;
       snapshotForUndo();
+      markDeleted(id);
       state.sprintTasks = (state.sprintTasks || []).filter((t) => t.id !== id);
       el.sprintTaskSheet.hidden = true;
       saveState();
