@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "3.2.0";
+  const APP_VERSION = "3.2.1";
   const STORAGE_KEY = "releasetrack_state_v1";
   const THEME_KEY = "releasetrack_theme_v1";
   const SWIPE_HINT_KEY = "releasetrack_swipe_hint_v1";

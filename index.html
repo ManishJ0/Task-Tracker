@@ -16,7 +16,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="styles.css?v=5" />
+    <link rel="stylesheet" href="styles.css?v=6" />
   </head>
   <body>
     <!-- Ambient GPU-composited Aurora Background -->
@@ -736,8 +736,8 @@
                 <input id="sync-url-input" class="input-control" type="url" placeholder="https://your-project.supabase.co" autocomplete="off" />
               </div>
               <div class="field">
-                <label for="sync-key-input" class="field-label">Anon Public Key</label>
-                <input id="sync-key-input" class="input-control" type="password" placeholder="eyJhbGciOi…" autocomplete="off" />
+                <label for="sync-key-input" class="field-label">Publishable / Anon Key</label>
+                <input id="sync-key-input" class="input-control" type="password" placeholder="sb_publishable_… or eyJ…" autocomplete="off" />
               </div>
               <div class="field">
                 <label for="sync-workspace-input" class="field-label">Workspace Sync ID (shared across your devices)</label>
@@ -823,8 +823,8 @@
       <button id="toast-action" class="toast-action" type="button" hidden></button>
     </div>
 
-    <script src="excel-import.js?v=5"></script>
-    <script src="cloud-sync.js?v=5"></script>
-    <script src="app.js?v=5"></script>
+    <script src="excel-import.js?v=6"></script>
+    <script src="cloud-sync.js?v=6"></script>
+    <script src="app.js?v=6"></script>
   </body>
 </html>

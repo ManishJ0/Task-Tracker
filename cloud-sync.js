@@ -42,12 +42,16 @@
   }
 
   function headers(cfg, extra = {}) {
-    return {
+    const h = {
       apikey: cfg.anonKey,
-      Authorization: `Bearer ${cfg.anonKey}`,
       "Content-Type": "application/json",
       ...extra,
     };
+    // Only send legacy JWT keys in Authorization header; modern sb_publishable_ keys use apikey only
+    if (!cfg.anonKey.startsWith("sb_")) {
+      h.Authorization = `Bearer ${cfg.anonKey}`;
+    }
+    return h;
   }
 
   async function pullWorkspace(cfg) {

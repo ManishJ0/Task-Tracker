@@ -2,10 +2,12 @@
 -- Creates the workspace sync table used by ReleaseTrack
 
 create table if not exists public.releasetrack_workspaces (
-  workspace_id text primary key,
+  workspace_id text primary key check (char_length(workspace_id) between 4 and 64),
   data jsonb not null,
   updated_at timestamptz not null default now()
 );
+
+grant select, insert, update, delete on table public.releasetrack_workspaces to anon, authenticated;
 
 alter table public.releasetrack_workspaces enable row level security;
 
