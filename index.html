@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>ReleaseTrack — UAT · Preprod · Prod</title>
+    <meta
+      name="description"
+      content="Mobile-first release tracker for UAT, Preprod, and Prod blockers, bugs, feature releases, change requests, and Excel-imported timelines."
+    />
+    <meta id="theme-color-meta" name="theme-color" content="#f5f6f8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ReleaseTrack" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="styles.css?v=5" />
+  </head>
+  <body>
+    <!-- Ambient GPU-composited Aurora Background -->
+    <div class="aurora-bg" aria-hidden="true">
+      <span class="aurora-orb aurora-orb-1"></span>
+      <span class="aurora-orb aurora-orb-2"></span>
+      <span class="aurora-orb aurora-orb-3"></span>
+    </div>
+    <!-- Lightweight particle burst layer -->
+    <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
+    <div class="app-shell">
+      <!-- Sidebar (Desktop rail) -->
+      <aside class="sidebar desktop-only" aria-label="Main navigation">
+        <div class="brand-row">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 17l5-5 4 4 7-8" />
+              </svg>
+            </span>
+            <div>
+              <div class="brand-name">ReleaseTrack</div>
+              <div class="brand-sub">UAT · Preprod · Prod</div>
+            </div>
+          </div>
+          <button id="theme-toggle" class="icon-btn" type="button" title="Toggle theme" aria-label="Toggle theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+            </svg>
+          </button>
+        </div>
+
+        <nav class="nav-group" aria-label="Primary views">
+          <button class="nav-item active" data-tab="overview" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+            </span>
+            <span class="nav-label">Overview</span>
+          </button>
+
+          <button class="nav-item" data-tab="items" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 6h11M9 12h11M9 18h11" />
+                <circle cx="4" cy="6" r="1.2" fill="currentColor" />
+                <circle cx="4" cy="12" r="1.2" fill="currentColor" />
+                <circle cx="4" cy="18" r="1.2" fill="currentColor" />
+              </svg>
+            </span>
+            <span class="nav-label">Project</span>
+            <span id="nav-open-count" class="nav-count">0</span>
+          </button>
+
+          <button class="nav-item" data-tab="personal" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+            </span>
+            <span class="nav-label">Personal</span>
+            <span id="nav-personal-count" class="nav-count">0</span>
+          </button>
+
+          <button class="nav-item" data-tab="timeline" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="3" />
+                <path d="M16 2v4M8 2v4M3 10h18M7 14h6M11 18h6" />
+              </svg>
+            </span>
+            <span class="nav-label">Timeline</span>
+          </button>
+
+          <button class="nav-item" data-tab="versions" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                <circle cx="7" cy="7" r="1.2" fill="currentColor" />
+              </svg>
+            </span>
+            <span class="nav-label">Versions</span>
+            <span id="nav-version-count" class="nav-count">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-section-header">Environments</div>
+        <nav class="nav-group" aria-label="Environment shortcuts">
+          <button class="nav-item" data-env-jump="uat" type="button">
+            <span class="env-dot env-dot-uat" aria-hidden="true"></span>
+            <span class="nav-label">UAT</span>
+            <span id="nav-env-uat" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-env-jump="preprod" type="button">
+            <span class="env-dot env-dot-preprod" aria-hidden="true"></span>
+            <span class="nav-label">Preprod</span>
+            <span id="nav-env-preprod" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-env-jump="prod" type="button">
+            <span class="env-dot env-dot-prod" aria-hidden="true"></span>
+            <span class="nav-label">Prod</span>
+            <span id="nav-env-prod" class="nav-count">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-spacer"></div>
+
+        <button id="sidebar-import-btn" class="btn btn-secondary btn-sm sidebar-cta" type="button">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4m0 0L8 8m4-4l4 4" />
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          </svg>
+          <span>Upload Excel</span>
+        </button>
+
+        <div class="sidebar-footer">
+          <button id="open-settings-btn" class="footer-btn" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span>Install, Backup &amp; Settings</span>
+          </button>
+          <p id="sidebar-sync-status" class="storage-hint">Local only · works offline</p>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <main class="main">
+        <header class="main-header">
+          <div class="header-left">
+            <div>
+              <h1 id="view-title" class="view-title">Overview</h1>
+              <p id="view-subtitle" class="view-subtitle">UAT · Preprod · Prod release readiness</p>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button id="header-import-btn" class="btn btn-secondary btn-sm" type="button" title="Upload Excel or CSV timeline sheet">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V4m0 0L8 8m4-4l4 4" />
+                <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+              </svg>
+              <span class="hide-xs">Upload Excel</span>
+            </button>
+            <button id="header-add-btn" class="btn btn-primary btn-sm desktop-only" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              <span>Log Item</span>
+            </button>
+            <button id="mobile-theme-toggle" class="icon-btn mobile-only" type="button" aria-label="Toggle theme">
+              <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+              <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+              </svg>
+            </button>
+            <button id="mobile-settings-btn" class="icon-btn mobile-only" type="button" aria-label="Settings and backup">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="main-scroll">
+          <div class="content-column">
+            <!-- TAB: OVERVIEW -->
+            <section id="tab-overview" class="tab-panel"></section>
+
+            <!-- TAB: ITEMS -->
+            <section id="tab-items" class="tab-panel" hidden>
+              <div class="filter-bar">
+                <div class="search-wrap">
+                  <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                  <input id="search-input" type="search" placeholder="Search ID, title, owner, version…" aria-label="Search items" autocomplete="off" />
+                </div>
+
+                <div class="filter-chip-scroll" id="env-filter-chips" role="group" aria-label="Filter by environment">
+                  <button type="button" class="filter-chip active" data-env-filter="all">All Envs</button>
+                  <button type="button" class="filter-chip" data-env-filter="uat">UAT</button>
+                  <button type="button" class="filter-chip" data-env-filter="preprod">Preprod</button>
+                  <button type="button" class="filter-chip" data-env-filter="prod">Prod</button>
+                </div>
+
+                <div class="filter-chip-scroll" id="type-filter-chips" role="group" aria-label="Filter by type">
+                  <button type="button" class="filter-chip active" data-type-filter="all">All Types</button>
+                  <button type="button" class="filter-chip" data-type-filter="blocker">Blockers</button>
+                  <button type="button" class="filter-chip" data-type-filter="bug">Bugs</button>
+                  <button type="button" class="filter-chip" data-type-filter="feature">Features</button>
+                  <button type="button" class="filter-chip" data-type-filter="cr">CRs</button>
+                </div>
+
+                <div class="filter-select-row">
+                  <select id="version-filter" class="select-control" aria-label="Filter by version"></select>
+                  <select id="status-filter" class="select-control" aria-label="Filter by status">
+                    <option value="active">Active only</option>
+                    <option value="all">All statuses</option>
+                    <option value="blocked">Blocked</option>
+                    <option value="open">Open</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="ready">Ready</option>
+                    <option value="deployed">Deployed / Live</option>
+                    <option value="done">Done / Closed</option>
+                    <option value="deferred">Deferred</option>
+                  </select>
+                  <select id="sort-select" class="select-control" aria-label="Sort items">
+                    <option value="target">Target date</option>
+                    <option value="priority">Priority / Blocker</option>
+                    <option value="env">Environment</option>
+                    <option value="newest">Newest first</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="swipe-hint" class="swipe-hint mobile-only" hidden>
+                <span>Swipe right to complete · swipe left to delete</span>
+                <button id="dismiss-swipe-hint" type="button" class="swipe-hint-close" aria-label="Dismiss tip">&times;</button>
+              </div>
+
+              <div id="items-list-container" class="items-container" aria-live="polite"></div>
+            </section>
+
+            <!-- TAB: PERSONAL TASKS (Dead-simple everyday tasks) -->
+            <section id="tab-personal" class="tab-panel" hidden>
+              <div id="personal-progress" class="card personal-progress-card">
+                <div class="progress-meta" style="margin-top:0">
+                  <span id="personal-progress-label">0 of 0 completed</span>
+                  <strong id="personal-progress-pct" style="color:var(--accent)">0%</strong>
+                </div>
+                <div class="progress-track">
+                  <div id="personal-progress-fill" class="progress-fill" style="width:0%"></div>
+                </div>
+              </div>
+
+              <form id="personal-add-form" class="personal-add-card" autocomplete="off">
+                <div class="personal-add-row">
+                  <span class="personal-add-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                  </span>
+                  <input
+                    id="personal-add-input"
+                    type="text"
+                    placeholder="Add a personal task…"
+                    aria-label="New personal task"
+                    maxlength="200"
+                    enterkeyhint="done"
+                  />
+                  <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                </div>
+                <div class="personal-quick-chips" role="group" aria-label="When">
+                  <button type="button" class="personal-chip active" data-p-when="today">Today</button>
+                  <button type="button" class="personal-chip" data-p-when="tomorrow">Tomorrow</button>
+                  <button type="button" class="personal-chip" data-p-when="anytime">Anytime</button>
+                  <button type="button" class="personal-chip" id="personal-daily-toggle" aria-pressed="false">↻ Daily</button>
+                </div>
+              </form>
+
+              <div class="filter-chip-scroll" id="personal-filter-chips" role="group" aria-label="Filter personal tasks">
+                <button type="button" class="filter-chip active" data-p-filter="all">Active</button>
+                <button type="button" class="filter-chip" data-p-filter="today">Today</button>
+                <button type="button" class="filter-chip" data-p-filter="upcoming">Upcoming</button>
+                <button type="button" class="filter-chip" data-p-filter="done">Completed</button>
+              </div>
+
+              <div id="personal-list-container" class="personal-list" aria-live="polite"></div>
+            </section>
+
+            <!-- TAB: TIMELINE -->
+            <section id="tab-timeline" class="tab-panel" hidden></section>
+
+            <!-- TAB: VERSIONS -->
+            <section id="tab-versions" class="tab-panel" hidden></section>
+          </div>
+        </div>
+
+        <!-- Mobile FAB -->
+        <button id="fab-add" class="fab-add mobile-only" type="button" aria-label="Log new release item">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav id="bottom-nav" class="bottom-nav mobile-only" aria-label="Mobile navigation">
+          <span id="bottom-nav-pill" class="bottom-nav-pill" aria-hidden="true"></span>
+          <button class="bottom-nav-item active" data-tab="overview" type="button">
+            <span class="bottom-nav-icon">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              <span id="badge-blockers" class="bottom-badge badge-danger" hidden>0</span>
+            </span>
+            <span class="bottom-nav-label">Overview</span>
+          </button>
+
+          <button class="bottom-nav-item" data-tab="items" type="button">
+            <span class="bottom-nav-icon">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 6h11M9 12h11M9 18h11" />
+                <circle cx="4" cy="6" r="1.2" fill="currentColor" />
+                <circle cx="4" cy="12" r="1.2" fill="currentColor" />
+                <circle cx="4" cy="18" r="1.2" fill="currentColor" />
+              </svg>
+              <span id="badge-items" class="bottom-badge" hidden>0</span>
+            </span>
+            <span class="bottom-nav-label">Project</span>
+          </button>
+
+          <button class="bottom-nav-item" data-tab="personal" type="button">
+            <span class="bottom-nav-icon">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+              <span id="badge-personal" class="bottom-badge badge-ok" hidden>0</span>
+            </span>
+            <span class="bottom-nav-label">Personal</span>
+          </button>
+
+          <button class="bottom-nav-item" data-tab="timeline" type="button">
+            <span class="bottom-nav-icon">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="3" />
+                <path d="M16 2v4M8 2v4M3 10h18M7 14h6M11 18h6" />
+              </svg>
+            </span>
+            <span class="bottom-nav-label">Timeline</span>
+          </button>
+
+          <button class="bottom-nav-item" data-tab="versions" type="button">
+            <span class="bottom-nav-icon">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                <circle cx="7" cy="7" r="1.2" fill="currentColor" />
+              </svg>
+            </span>
+            <span class="bottom-nav-label">Versions</span>
+          </button>
+        </nav>
+      </main>
+
+      <!-- Item Detail Drawer / Bottom Sheet -->
+      <div id="drawer-backdrop" class="backdrop drawer-backdrop" hidden></div>
+      <aside id="detail-drawer" class="detail-drawer" aria-label="Item details" aria-hidden="true">
+        <div class="drawer-grab mobile-only" aria-hidden="true"></div>
+        <div class="drawer-header">
+          <div class="drawer-header-left">
+            <span id="detail-type-badge" class="type-pill"></span>
+            <span id="detail-ref-badge" class="ref-tag" hidden></span>
+          </div>
+          <div class="drawer-header-actions">
+            <button id="drawer-complete-btn" class="btn btn-ghost btn-sm" type="button">Mark Done</button>
+            <button id="drawer-duplicate-btn" class="icon-btn icon-btn-sm" type="button" title="Duplicate" aria-label="Duplicate item">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+            </button>
+            <button id="drawer-close-btn" class="icon-btn icon-btn-sm" type="button" title="Close" aria-label="Close details">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="drawer-body">
+          <div class="field">
+            <label for="detail-title" class="sr-only">Title</label>
+            <input id="detail-title" class="detail-title-input" type="text" maxlength="240" placeholder="Item title" />
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="detail-ref" class="field-label">Ticket / Ref ID</label>
+              <input id="detail-ref" class="input-control" type="text" placeholder="e.g. CR-104, BUG-211" maxlength="30" />
+            </div>
+            <div class="field">
+              <label for="detail-owner" class="field-label">Owner</label>
+              <input id="detail-owner" class="input-control" type="text" placeholder="Assignee name" maxlength="60" />
+            </div>
+            <div class="field">
+              <label for="detail-type" class="field-label">Type</label>
+              <select id="detail-type" class="input-control">
+                <option value="blocker">Blocker</option>
+                <option value="bug">Bug</option>
+                <option value="feature">Feature Release</option>
+                <option value="cr">Change Request (CR)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="detail-env" class="field-label">Environment</label>
+              <select id="detail-env" class="input-control">
+                <option value="uat">UAT</option>
+                <option value="preprod">Preprod</option>
+                <option value="prod">Prod</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="detail-version" class="field-label">Version</label>
+              <select id="detail-version" class="input-control"></select>
+            </div>
+            <div class="field">
+              <label for="detail-status" class="field-label">Status</label>
+              <select id="detail-status" class="input-control">
+                <option value="open">Open</option>
+                <option value="in_progress">In Progress</option>
+                <option value="blocked">Blocked</option>
+                <option value="ready">Ready</option>
+                <option value="deployed">Deployed / Live</option>
+                <option value="done">Done / Closed</option>
+                <option value="deferred">Deferred</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="detail-priority" class="field-label">Priority / Severity</label>
+              <select id="detail-priority" class="input-control">
+                <option value="high">High / Critical</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="detail-start" class="field-label">Start Date</label>
+              <input id="detail-start" class="input-control" type="date" />
+            </div>
+            <div class="field span-2">
+              <label for="detail-target" class="field-label">Target / Timeline Date</label>
+              <input id="detail-target" class="input-control" type="date" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="detail-notes" class="field-label">Notes / Impact / Root Cause</label>
+            <textarea id="detail-notes" class="detail-notes-input" rows="3" placeholder="Add impact, steps to reproduce, dependencies, or timeline notes…"></textarea>
+          </div>
+
+          <div class="field">
+            <div class="subtasks-header">
+              <label for="subtask-input" class="field-label">Checklist</label>
+              <span id="subtask-progress" class="subtask-progress"></span>
+            </div>
+            <ul id="subtask-list" class="subtask-list"></ul>
+            <form id="subtask-form" class="subtask-form" autocomplete="off">
+              <input id="subtask-input" class="input-control" type="text" placeholder="Add verification step…" maxlength="160" />
+              <button type="submit" class="btn btn-secondary btn-sm">Add</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="drawer-footer">
+          <span id="detail-meta" class="detail-meta"></span>
+          <button id="drawer-delete-btn" class="btn btn-danger-ghost btn-sm" type="button">Delete</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Quick-Add Item Bottom Sheet / Modal -->
+    <div id="add-item-sheet" class="sheet-overlay" hidden>
+      <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="add-sheet-title">
+        <div class="sheet-handle mobile-only" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <h2 id="add-sheet-title" class="modal-title">Log release item</h2>
+          <button id="close-add-sheet" class="icon-btn icon-btn-sm" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="add-item-form" class="sheet-form" autocomplete="off">
+          <div class="sheet-section">
+            <span class="field-label">Type</span>
+            <div class="chip-row" id="add-type-chips">
+              <button type="button" class="sheet-chip active" data-add-type="blocker">Blocker</button>
+              <button type="button" class="sheet-chip" data-add-type="bug">Bug</button>
+              <button type="button" class="sheet-chip" data-add-type="feature">Feature</button>
+              <button type="button" class="sheet-chip" data-add-type="cr">CR</button>
+            </div>
+          </div>
+
+          <input id="add-title-input" class="sheet-title-input" type="text" placeholder="Describe the blocker, bug, feature, or CR…" maxlength="240" required />
+
+          <div class="sheet-section">
+            <span class="field-label">Environment</span>
+            <div class="chip-row" id="add-env-chips">
+              <button type="button" class="sheet-chip active" data-add-env="uat">UAT</button>
+              <button type="button" class="sheet-chip" data-add-env="preprod">Preprod</button>
+              <button type="button" class="sheet-chip" data-add-env="prod">Prod</button>
+            </div>
+          </div>
+
+          <div class="sheet-grid-2">
+            <div class="field">
+              <label for="add-version-select" class="field-label">Version</label>
+              <select id="add-version-select" class="input-control"></select>
+            </div>
+            <div class="field">
+              <label for="add-priority-select" class="field-label">Priority</label>
+              <select id="add-priority-select" class="input-control">
+                <option value="high">High / Critical</option>
+                <option value="medium" selected>Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="add-ref-input" class="field-label">Ticket / Ref ID</label>
+              <input id="add-ref-input" class="input-control" type="text" placeholder="e.g. CR-115" maxlength="30" />
+            </div>
+            <div class="field">
+              <label for="add-owner-input" class="field-label">Owner</label>
+              <input id="add-owner-input" class="input-control" type="text" placeholder="Assignee" maxlength="60" />
+            </div>
+            <div class="field">
+              <label for="add-start-input" class="field-label">Start Date</label>
+              <input id="add-start-input" class="input-control" type="date" />
+            </div>
+            <div class="field">
+              <label for="add-target-input" class="field-label">Target Date</label>
+              <input id="add-target-input" class="input-control" type="date" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary sheet-submit">Save Item</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Add / Edit Version Modal -->
+    <div id="version-modal" class="modal-overlay" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="version-modal-title">
+        <div class="modal-header">
+          <h2 id="version-modal-title" class="modal-title">New release version</h2>
+          <button class="icon-btn icon-btn-sm" type="button" data-close-modal="version-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <form id="version-form" autocomplete="off">
+          <div class="sheet-grid-2">
+            <div class="field">
+              <label for="ver-name" class="field-label">Version</label>
+              <input id="ver-name" class="input-control" type="text" placeholder="e.g. v2.6.0" maxlength="32" required />
+            </div>
+            <div class="field">
+              <label for="ver-status" class="field-label">Stage</label>
+              <select id="ver-status" class="input-control">
+                <option value="planning">Planning</option>
+                <option value="uat">In UAT</option>
+                <option value="preprod">In Preprod</option>
+                <option value="released">Released (Prod)</option>
+                <option value="delayed">Delayed</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ver-summary" class="field-label">Release Theme / Summary</label>
+            <input id="ver-summary" class="input-control" type="text" placeholder="Short summary of scope" maxlength="120" />
+          </div>
+          <div class="sheet-grid-3">
+            <div class="field">
+              <label for="ver-uat-date" class="field-label">UAT Date</label>
+              <input id="ver-uat-date" class="input-control" type="date" />
+            </div>
+            <div class="field">
+              <label for="ver-preprod-date" class="field-label">Preprod Date</label>
+              <input id="ver-preprod-date" class="input-control" type="date" />
+            </div>
+            <div class="field">
+              <label for="ver-prod-date" class="field-label">Prod Go-Live</label>
+              <input id="ver-prod-date" class="input-control" type="date" />
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="ver-delete-btn" type="button" class="btn btn-danger-ghost btn-sm" hidden style="margin-right:auto">Delete</button>
+            <button type="button" class="btn btn-ghost" data-close-modal="version-modal">Cancel</button>
+            <button id="ver-submit-btn" type="submit" class="btn btn-primary">Save Version</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Excel / CSV Import Modal -->
+    <div id="excel-modal" class="modal-overlay" hidden>
+      <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="excel-modal-title">
+        <div class="modal-header">
+          <h2 id="excel-modal-title" class="modal-title">Upload Excel / CSV Timelines</h2>
+          <button class="icon-btn icon-btn-sm" type="button" data-close-modal="excel-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="excel-body">
+          <div class="upload-dropzone" id="excel-dropzone">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="upload-icon">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <path d="M8 13h8M8 17h5" />
+            </svg>
+            <div class="upload-title">Choose an Excel (<code>.xlsx</code>) or <code>.csv</code> file</div>
+            <p class="upload-sub">Parsed right on your device — works offline on Android, iPhone, and desktop.</p>
+            <div class="upload-actions">
+              <button id="excel-pick-btn" class="btn btn-primary btn-sm" type="button">Select File</button>
+              <button id="download-template-btn" class="btn btn-secondary btn-sm" type="button">Download Template</button>
+            </div>
+            <input id="excel-file-input" type="file" accept=".xlsx,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden />
+          </div>
+
+          <div id="excel-error" class="inline-alert inline-alert-danger" hidden></div>
+
+          <div id="excel-preview-area" hidden>
+            <div class="excel-meta-row">
+              <span id="excel-file-summary" class="excel-file-summary"></span>
+              <div class="excel-meta-controls">
+                <select id="excel-sheet-select" class="select-control" aria-label="Select worksheet" hidden></select>
+                <select id="excel-import-mode" class="select-control" aria-label="Import mode">
+                  <option value="merge">Merge with existing</option>
+                  <option value="replace">Replace all data</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Column Mapping (auto-detected)</span>
+              <div id="excel-mapping-grid" class="mapping-grid"></div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Preview (first 5 rows)</span>
+              <div class="table-scroll">
+                <table id="excel-preview-table" class="preview-table"></table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="excel-modal">Cancel</button>
+          <button id="excel-confirm-btn" type="button" class="btn btn-primary" disabled>Import Timelines</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Install, Backup & Settings Modal -->
+    <div id="settings-modal" class="modal-overlay" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+        <div class="modal-header">
+          <h2 id="settings-modal-title" class="modal-title">Install, Backup &amp; Settings</h2>
+          <button class="icon-btn icon-btn-sm" type="button" data-close-modal="settings-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="modal-stack">
+          <div id="install-card" class="setting-row setting-row-accent">
+            <div>
+              <h3 class="setting-title">Install on your phone</h3>
+              <p id="install-desc" class="setting-desc">
+                <strong>Android (Chrome):</strong> Menu (⋮) → <em>Install app</em>.<br />
+                <strong>iPhone (Safari):</strong> <em>Share</em> → <em>Add to Home Screen</em>.
+              </p>
+            </div>
+            <button id="install-app-btn" class="btn btn-primary btn-sm" type="button" hidden>Install</button>
+          </div>
+
+          <div class="setting-row setting-row-accent">
+            <div>
+              <h3 class="setting-title">App version &amp; updates <span id="app-version-badge" class="ver-pill" style="margin-left:4px">v3.1.0</span></h3>
+              <p id="update-check-desc" class="setting-desc">Fixes update in place — your saved data is never wiped.</p>
+            </div>
+            <button id="check-update-btn" class="btn btn-secondary btn-sm" type="button">Check</button>
+          </div>
+
+          <div class="sync-panel">
+            <div class="sync-panel-head">
+              <div>
+                <h3 class="setting-title" style="display:flex;align-items:center;gap:7px">
+                  <span id="sync-status-dot" class="sync-dot"></span>
+                  Cloud Sync (Supabase)
+                </h3>
+                <p id="sync-status-text" class="setting-desc">Local only — connect a free Supabase project to sync Android, iPhone &amp; desktop.</p>
+              </div>
+              <button id="copy-sql-btn" class="btn btn-ghost btn-sm" type="button">Copy SQL</button>
+            </div>
+
+            <div class="sync-fields">
+              <div class="field">
+                <label for="sync-url-input" class="field-label">Supabase Project URL</label>
+                <input id="sync-url-input" class="input-control" type="url" placeholder="https://your-project.supabase.co" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="sync-key-input" class="field-label">Anon Public Key</label>
+                <input id="sync-key-input" class="input-control" type="password" placeholder="eyJhbGciOi…" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="sync-workspace-input" class="field-label">Workspace Sync ID (shared across your devices)</label>
+                <input id="sync-workspace-input" class="input-control" type="text" placeholder="e.g. my-team-releases-2026" maxlength="64" autocomplete="off" />
+              </div>
+            </div>
+
+            <div id="sync-error" class="inline-alert inline-alert-danger" hidden></div>
+
+            <div class="sync-actions">
+              <button id="sync-connect-btn" class="btn btn-primary btn-sm" type="button">Connect &amp; Sync</button>
+              <button id="sync-now-btn" class="btn btn-secondary btn-sm" type="button" hidden>Sync Now</button>
+              <button id="sync-pull-btn" class="btn btn-secondary btn-sm" type="button" hidden>Pull Cloud</button>
+              <button id="sync-push-btn" class="btn btn-secondary btn-sm" type="button" hidden>Push Local</button>
+              <button id="sync-disconnect-btn" class="btn btn-danger-ghost btn-sm" type="button" hidden>Disconnect</button>
+            </div>
+            <p class="sync-footnote">Use a hard-to-guess Workspace ID. For confidential company data, add Supabase Auth &amp; stricter RLS rules.</p>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <h3 class="setting-title">Excel / CSV template</h3>
+              <p class="setting-desc">Download a ready-to-fill sheet with UAT, Preprod, Prod, CR, and Bug columns.</p>
+            </div>
+            <button id="settings-template-btn" class="btn btn-secondary btn-sm" type="button">Download</button>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <h3 class="setting-title">Export JSON backup</h3>
+              <p class="setting-desc">Save all versions, items, and timelines locally.</p>
+            </div>
+            <button id="export-btn" class="btn btn-secondary btn-sm" type="button">Export</button>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <h3 class="setting-title">Import JSON backup</h3>
+              <p class="setting-desc">Restore from a previously exported ReleaseTrack backup.</p>
+            </div>
+            <button id="import-json-trigger" class="btn btn-secondary btn-sm" type="button">Import</button>
+            <input id="import-json-input" type="file" accept="application/json,.json" hidden />
+          </div>
+
+          <div class="setting-row setting-row-danger">
+            <div>
+              <h3 class="setting-title">Clear all data</h3>
+              <p class="setting-desc">Start completely blank (useful before uploading your own Excel sheet).</p>
+            </div>
+            <button id="clear-all-btn" class="btn btn-danger-ghost btn-sm" type="button">Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirm Dialog -->
+    <div id="confirm-modal" class="modal-overlay" hidden>
+      <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <h2 id="confirm-title" class="modal-title">Are you sure?</h2>
+        <p id="confirm-message" class="confirm-message"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="confirm-modal">Cancel</button>
+          <button id="confirm-ok-btn" type="button" class="btn btn-danger">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Place Update Available Banner -->
+    <div id="update-banner" class="update-banner" role="status" aria-live="polite" hidden>
+      <div class="update-banner-text">
+        <span class="update-dot" aria-hidden="true"></span>
+        <span>New update available</span>
+      </div>
+      <div class="update-banner-actions">
+        <button id="update-later-btn" class="update-later-btn" type="button">Later</button>
+        <button id="update-apply-btn" class="btn btn-primary btn-sm" type="button">Refresh</button>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+      <span id="toast-message"></span>
+      <button id="toast-action" class="toast-action" type="button" hidden></button>
+    </div>
+
+    <script src="excel-import.js?v=5"></script>
+    <script src="cloud-sync.js?v=5"></script>
+    <script src="app.js?v=5"></script>
+  </body>
+</html>

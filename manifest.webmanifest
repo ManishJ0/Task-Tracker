@@ -1,0 +1,48 @@
+{
+  "name": "ReleaseTrack — UAT · Preprod · Prod",
+  "short_name": "ReleaseTrack",
+  "description": "Mobile-first release tracker for UAT, Preprod, and Prod blockers, bugs, features, change requests, and Excel-imported timelines.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f6f8",
+  "theme_color": "#2563eb",
+  "categories": ["productivity", "business", "developer"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Log Item",
+      "short_name": "Log",
+      "description": "Add a blocker, bug, feature, or CR",
+      "url": "./?action=add",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Timelines",
+      "short_name": "Timeline",
+      "description": "View UAT, Preprod & Prod timelines",
+      "url": "./?tab=timeline",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
