@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "3.4.1";
+  const APP_VERSION = "3.5.0";
   const STORAGE_KEY = "releasetrack_state_v1";
   const THEME_KEY = "releasetrack_theme_v1";
   const SWIPE_HINT_KEY = "releasetrack_swipe_hint_v1";
@@ -1004,6 +1004,29 @@
     stePromoteBtn: document.getElementById("ste-promote-btn"),
     repIncSprint: document.getElementById("rep-inc-sprint"),
     settingsExportSprintBtn: document.getElementById("settings-export-sprint-btn"),
+    // AI Copilot
+    headerAiBtn: document.getElementById("header-ai-btn"),
+    aiModal: document.getElementById("ai-modal"),
+    aiBackendBadge: document.getElementById("ai-backend-badge"),
+    aiError: document.getElementById("ai-error"),
+    aiPanelChat: document.getElementById("ai-panel-chat"),
+    aiPanelExtract: document.getElementById("ai-panel-extract"),
+    aiChatLog: document.getElementById("ai-chat-log"),
+    aiChatForm: document.getElementById("ai-chat-form"),
+    aiChatInput: document.getElementById("ai-chat-input"),
+    aiChatSend: document.getElementById("ai-chat-send"),
+    aiExtractInput: document.getElementById("ai-extract-input"),
+    aiExtractBtn: document.getElementById("ai-extract-btn"),
+    aiExtractPreview: document.getElementById("ai-extract-preview"),
+    aiExtractActions: document.getElementById("ai-extract-actions"),
+    aiAddExtractedBtn: document.getElementById("ai-add-extracted-btn"),
+    reportPolishAiBtn: document.getElementById("report-polish-ai-btn"),
+    aiStatusDot: document.getElementById("ai-status-dot"),
+    aiStatusText: document.getElementById("ai-status-text"),
+    aiCheckBtn: document.getElementById("ai-check-btn"),
+    aiBackendSelect: document.getElementById("ai-backend-select"),
+    aiSupaUrlWrap: document.getElementById("ai-supa-url-wrap"),
+    aiSupaUrlInput: document.getElementById("ai-supa-url-input"),
   };
 
   // --- Lookups ---
@@ -4575,6 +4598,302 @@
     });
   }
 
+  // --- AI Copilot (Ask AI, Paste-to-Task, Polish Report) ---
+  let aiExtractedCache = { items: [], sprintTasks: [], personalTasks: [] };
+
+  function syncAiConfigUI() {
+    if (!window.ReleaseAI) return;
+    const cfg = window.ReleaseAI.loadConfig();
+    if (el.aiBackendSelect) el.aiBackendSelect.value = cfg.backend;
+    if (el.aiSupaUrlWrap) el.aiSupaUrlWrap.hidden = cfg.backend !== "supabase";
+    if (el.aiSupaUrlInput) el.aiSupaUrlInput.value = cfg.supabaseFnUrl || window.ReleaseAI.DEFAULT_SUPABASE_FN_URL;
+    if (el.aiBackendBadge) el.aiBackendBadge.textContent = cfg.backend === "supabase" ? "Supabase" : "Vercel";
+  }
+
+  function showAiError(msg) {
+    if (!el.aiError) return;
+    el.aiError.textContent = msg || "";
+    el.aiError.hidden = !msg;
+  }
+
+  function appendChatMsg(role, text) {
+    if (!el.aiChatLog) return;
+    const div = document.createElement("div");
+    div.className = `ai-msg ${role === "user" ? "ai-msg-user" : "ai-msg-bot"}`;
+    div.textContent = text;
+    el.aiChatLog.appendChild(div);
+    el.aiChatLog.scrollTop = el.aiChatLog.scrollHeight;
+  }
+
+  async function submitAiChat(question) {
+    const q = String(question || "").trim();
+    if (!q || !window.ReleaseAI) return;
+    showAiError("");
+    appendChatMsg("user", q);
+    el.aiChatInput.value = "";
+    el.aiChatSend.disabled = true;
+    el.aiChatSend.textContent = "…";
+    try {
+      const res = await window.ReleaseAI.requestAI({
+        mode: "chat",
+        input: q,
+        state,
+        syncCfg: syncConfig,
+      });
+      appendChatMsg("bot", res.text || "No response received.");
+    } catch (err) {
+      showAiError(err?.message || "Could not reach AI backend.");
+    } finally {
+      el.aiChatSend.disabled = false;
+      el.aiChatSend.textContent = "Ask";
+    }
+  }
+
+  function renderExtractedPreview() {
+    const rows = [];
+    aiExtractedCache.items.forEach((it, idx) => {
+      rows.push(`
+        <label class="ai-ex-item">
+          <input type="checkbox" checked data-ex-kind="item" data-ex-idx="${idx}" />
+          <div>
+            <div><span class="type-pill type-pill-${escapeHTML(it.type || "feature")}">${escapeHTML((it.type || "feature").toUpperCase())}</span> <span class="env-pill env-pill-${escapeHTML(it.env || "uat")}">${escapeHTML((it.env || "uat").toUpperCase())}</span> ${it.refId ? `<span class="ref-tag">${escapeHTML(it.refId)}</span>` : ""}</div>
+            <strong>${escapeHTML(it.title || "")}</strong>
+            <div style="color:var(--text-muted);font-size:11.5px">${[it.version, it.owner, it.targetDate].filter(Boolean).map(escapeHTML).join(" · ") || "Release item"}</div>
+          </div>
+        </label>`);
+    });
+    aiExtractedCache.sprintTasks.forEach((st, idx) => {
+      rows.push(`
+        <label class="ai-ex-item">
+          <input type="checkbox" checked data-ex-kind="sprint" data-ex-idx="${idx}" />
+          <div>
+            <div><span class="ver-pill">Sprint Task</span> ${st.refId ? `<span class="ref-tag">${escapeHTML(st.refId)}</span>` : ""} ${st.points ? `<span class="sprint-pts-pill">${escapeHTML(st.points)} pts</span>` : ""}</div>
+            <strong>${escapeHTML(st.title || "")}</strong>
+            <div style="color:var(--text-muted);font-size:11.5px">${[st.owner, st.status].filter(Boolean).map(escapeHTML).join(" · ") || "Current sprint"}</div>
+          </div>
+        </label>`);
+    });
+    aiExtractedCache.personalTasks.forEach((pt, idx) => {
+      rows.push(`
+        <label class="ai-ex-item">
+          <input type="checkbox" checked data-ex-kind="personal" data-ex-idx="${idx}" />
+          <div>
+            <div><span class="status-pill st-status-done">Personal</span></div>
+            <strong>${escapeHTML(pt.title || "")}</strong>
+            <div style="color:var(--text-muted);font-size:11.5px">${[pt.dueDate, pt.reminderTime ? `🔔 ${pt.reminderTime}` : "", pt.repeatDaily ? "Daily" : ""].filter(Boolean).map(escapeHTML).join(" · ") || "Everyday task"}</div>
+          </div>
+        </label>`);
+    });
+
+    if (!rows.length) {
+      el.aiExtractPreview.innerHTML = `<div style="padding:10px;color:var(--text-muted);font-size:12.5px">No structured tasks detected — try adding a bit more detail.</div>`;
+      el.aiExtractPreview.hidden = false;
+      el.aiExtractActions.hidden = true;
+      return;
+    }
+
+    el.aiExtractPreview.innerHTML = rows.join("");
+    el.aiExtractPreview.hidden = false;
+    el.aiExtractActions.hidden = false;
+  }
+
+  function bindAiEvents() {
+    if (!window.ReleaseAI) return;
+    syncAiConfigUI();
+
+    el.headerAiBtn.addEventListener("click", () => {
+      syncAiConfigUI();
+      showAiError("");
+      openModal("ai-modal");
+    });
+
+    document.querySelectorAll("[data-ai-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.aiMode;
+        document.querySelectorAll("[data-ai-mode]").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+          b.setAttribute("aria-selected", String(b === btn));
+        });
+        el.aiPanelChat.hidden = mode !== "chat";
+        el.aiPanelExtract.hidden = mode !== "extract";
+        showAiError("");
+      });
+    });
+
+    document.querySelectorAll("[data-ai-prompt]").forEach((chip) => {
+      chip.addEventListener("click", () => submitAiChat(chip.dataset.aiPrompt));
+    });
+
+    el.aiChatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitAiChat(el.aiChatInput.value);
+    });
+
+    el.aiExtractBtn.addEventListener("click", async () => {
+      const text = el.aiExtractInput.value.trim();
+      if (!text) return;
+      showAiError("");
+      el.aiExtractBtn.disabled = true;
+      el.aiExtractBtn.textContent = "Extracting…";
+      try {
+        const res = await window.ReleaseAI.requestAI({
+          mode: "extract",
+          input: text,
+          state,
+          syncCfg: syncConfig,
+        });
+        aiExtractedCache = res.extracted || { items: [], sprintTasks: [], personalTasks: [] };
+        renderExtractedPreview();
+      } catch (err) {
+        showAiError(err?.message || "Extraction failed.");
+      } finally {
+        el.aiExtractBtn.disabled = false;
+        el.aiExtractBtn.textContent = "✨ Extract Tasks";
+      }
+    });
+
+    el.aiAddExtractedBtn.addEventListener("click", () => {
+      const checked = Array.from(el.aiExtractPreview.querySelectorAll("input[type='checkbox']:checked"));
+      if (!checked.length) return;
+      snapshotForUndo();
+      let added = 0;
+      const nowIso = new Date().toISOString();
+      const activeSp = (state.sprints || []).find((s) => s.status === "active") || state.sprints[0];
+
+      checked.forEach((box) => {
+        const kind = box.dataset.exKind;
+        const idx = Number(box.dataset.exIdx);
+        if (kind === "item") {
+          const it = aiExtractedCache.items[idx];
+          if (!it || !it.title) return;
+          let verObj = it.version ? findVersionByName(it.version) : null;
+          if (it.version && !verObj) {
+            verObj = { id: uid("ver"), name: it.version, summary: "", status: "planning", uatDate: "", preprodDate: "", prodDate: "", updatedAt: nowIso };
+            state.versions.push(verObj);
+          }
+          state.items.unshift({
+            id: uid(),
+            refId: it.refId || "",
+            title: it.title,
+            type: TYPE_META[it.type] ? it.type : "feature",
+            env: ENV_META[it.env] ? it.env : "uat",
+            versionId: verObj ? verObj.id : "",
+            status: STATUS_META[it.status] ? it.status : it.type === "blocker" ? "blocked" : "open",
+            priority: ["high", "medium", "low"].includes(it.priority) ? it.priority : "medium",
+            owner: it.owner || "",
+            startDate: it.startDate || "",
+            targetDate: it.targetDate || "",
+            notes: it.notes || "",
+            subtasks: [],
+            createdAt: Date.now(),
+            updatedAt: nowIso,
+          });
+          added++;
+        } else if (kind === "sprint") {
+          const st = aiExtractedCache.sprintTasks[idx];
+          if (!st || !st.title) return;
+          if (!Array.isArray(state.sprintTasks)) state.sprintTasks = [];
+          state.sprintTasks.unshift({
+            id: uid("st"),
+            sprintId: activeSp ? activeSp.id : "",
+            refId: st.refId || "",
+            title: st.title,
+            owner: st.owner || "",
+            points: String(st.points || ""),
+            status: ["todo", "in_progress", "in_review", "done"].includes(st.status) ? st.status : "todo",
+            versionId: "",
+            notes: st.notes || "",
+            createdAt: Date.now(),
+            completedAt: null,
+            updatedAt: nowIso,
+          });
+          added++;
+        } else if (kind === "personal") {
+          const pt = aiExtractedCache.personalTasks[idx];
+          if (!pt || !pt.title) return;
+          if (!Array.isArray(state.personalTasks)) state.personalTasks = [];
+          state.personalTasks.unshift({
+            id: uid("p"),
+            title: pt.title,
+            notes: pt.notes || "",
+            dueDate: pt.dueDate || todayISO(),
+            reminderTime: pt.reminderTime || "",
+            repeatDaily: Boolean(pt.repeatDaily),
+            done: false,
+            doneAt: null,
+            createdAt: Date.now(),
+            updatedAt: nowIso,
+          });
+          added++;
+        }
+      });
+
+      saveState();
+      el.aiExtractInput.value = "";
+      el.aiExtractPreview.hidden = true;
+      el.aiExtractActions.hidden = true;
+      closeModal("ai-modal");
+      render();
+      showToast(`Added ${added} task${added === 1 ? "" : "s"} with AI!`, "Undo", undoLast);
+    });
+
+    el.reportPolishAiBtn.addEventListener("click", async () => {
+      const draft = el.reportPreview.value.trim();
+      if (!draft) return;
+      el.reportPolishAiBtn.disabled = true;
+      el.reportPolishAiBtn.textContent = "Polishing…";
+      try {
+        const res = await window.ReleaseAI.requestAI({
+          mode: "polish",
+          input: draft,
+          format: el.reportFormat.value,
+          state,
+          syncCfg: syncConfig,
+        });
+        el.reportPreview.value = res.text || draft;
+        showToast(`Polished via ${res.provider || "AI"}`);
+      } catch (err) {
+        showToast(err?.message || "Add an AI key in Vercel or Supabase first");
+      } finally {
+        el.reportPolishAiBtn.disabled = false;
+        el.reportPolishAiBtn.textContent = "✨ Polish with AI";
+      }
+    });
+
+    el.aiBackendSelect.addEventListener("change", () => {
+      const cfg = window.ReleaseAI.loadConfig();
+      cfg.backend = el.aiBackendSelect.value;
+      window.ReleaseAI.saveConfig(cfg);
+      syncAiConfigUI();
+    });
+    el.aiSupaUrlInput.addEventListener("change", () => {
+      const cfg = window.ReleaseAI.loadConfig();
+      cfg.supabaseFnUrl = el.aiSupaUrlInput.value.trim() || window.ReleaseAI.DEFAULT_SUPABASE_FN_URL;
+      window.ReleaseAI.saveConfig(cfg);
+    });
+
+    el.aiCheckBtn.addEventListener("click", async () => {
+      el.aiCheckBtn.disabled = true;
+      el.aiStatusDot.className = "sync-dot syncing";
+      el.aiStatusText.textContent = "Checking AI backend…";
+      try {
+        const st = await window.ReleaseAI.checkStatus(syncConfig);
+        if (st.configured) {
+          el.aiStatusDot.className = "sync-dot synced";
+          el.aiStatusText.textContent = `Connected (${st.backend}) — AI key configured and ready!`;
+        } else {
+          el.aiStatusDot.className = "sync-dot pending";
+          el.aiStatusText.textContent = `Endpoint reachable (${st.backend}) — add AI_GATEWAY_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY to activate.`;
+        }
+      } catch {
+        el.aiStatusDot.className = "sync-dot error";
+        el.aiStatusText.textContent = "Not reachable here (expected on local static server — test on Vercel or Supabase backend).";
+      } finally {
+        el.aiCheckBtn.disabled = false;
+      }
+    });
+  }
+
   // --- Boot ---
   initTheme();
   initInstallUI();
@@ -4583,6 +4902,7 @@
   bindNewFeatureEvents();
   bindCalendarEvents();
   bindSprintEvents();
+  bindAiEvents();
   handleLaunchParams();
   render();
   refreshNotifUI();

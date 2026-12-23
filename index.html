@@ -16,7 +16,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="styles.css?v=10" />
+    <link rel="stylesheet" href="styles.css?v=11" />
   </head>
   <body>
     <!-- Ambient GPU-composited Aurora Background -->
@@ -175,6 +175,10 @@
           </div>
 
           <div class="header-actions">
+            <button id="header-ai-btn" class="btn btn-ai btn-sm" type="button" title="Open AI Copilot">
+              <span aria-hidden="true">✨</span>
+              <span class="hide-xs">AI</span>
+            </button>
             <button id="header-report-btn" class="btn btn-secondary btn-sm" type="button" title="Share release status report">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="18" cy="5" r="3" />
@@ -913,6 +917,31 @@
             <div class="sync-panel-head">
               <div>
                 <h3 class="setting-title" style="display:flex;align-items:center;gap:7px">
+                  <span id="ai-status-dot" class="sync-dot"></span>
+                  AI Copilot Backend
+                </h3>
+                <p id="ai-status-text" class="setting-desc">Choose Vercel <code>/api/ai</code> or your Supabase Edge Function. Keys stay secret on the server.</p>
+              </div>
+              <button id="ai-check-btn" class="btn btn-secondary btn-sm" type="button">Check</button>
+            </div>
+            <div class="field">
+              <label for="ai-backend-select" class="field-label">Active Backend</label>
+              <select id="ai-backend-select" class="input-control">
+                <option value="vercel">Vercel Serverless (/api/ai) — recommended</option>
+                <option value="supabase">Supabase Edge Function (releasetrack-ai)</option>
+              </select>
+            </div>
+            <div class="field" id="ai-supa-url-wrap" hidden>
+              <label for="ai-supa-url-input" class="field-label">Supabase Function URL</label>
+              <input id="ai-supa-url-input" class="input-control" type="url" placeholder="https://jhpgvlwomaysqqcrimuz.supabase.co/functions/v1/releasetrack-ai" autocomplete="off" />
+            </div>
+            <p class="sync-footnote">Set <code>AI_GATEWAY_API_KEY</code> (Vercel AI Gateway), <code>GEMINI_API_KEY</code>, or <code>OPENAI_API_KEY</code> in your chosen backend's environment variables/secrets.</p>
+          </div>
+
+          <div class="sync-panel">
+            <div class="sync-panel-head">
+              <div>
+                <h3 class="setting-title" style="display:flex;align-items:center;gap:7px">
                   <span id="notif-status-dot" class="sync-dot"></span>
                   Reminders &amp; Notifications
                 </h3>
@@ -1096,7 +1125,8 @@
 
         <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
           <button id="report-export-csv-btn" type="button" class="btn btn-secondary btn-sm">Download CSV</button>
-          <div style="display:flex;gap:8px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="report-polish-ai-btn" type="button" class="btn btn-ai btn-sm">✨ Polish with AI</button>
             <button id="report-copy-btn" type="button" class="btn btn-secondary btn-sm">Copy</button>
             <button id="report-share-btn" type="button" class="btn btn-primary btn-sm">Share…</button>
           </div>
@@ -1258,6 +1288,60 @@
       </div>
     </div>
 
+    <!-- AI Copilot Modal (Ask AI + Paste-to-Task) -->
+    <div id="ai-modal" class="modal-overlay" hidden>
+      <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
+        <div class="modal-header">
+          <h2 id="ai-modal-title" class="modal-title" style="display:flex;align-items:center;gap:8px">
+            <span>✨ ReleaseTrack AI Copilot</span>
+            <span id="ai-backend-badge" class="ver-pill">Vercel</span>
+          </h2>
+          <button class="icon-btn icon-btn-sm" type="button" data-close-modal="ai-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="subtab-switcher" role="tablist" aria-label="AI mode">
+          <button type="button" class="subtab-btn active" data-ai-mode="chat" role="tab" aria-selected="true">Ask AI</button>
+          <button type="button" class="subtab-btn" data-ai-mode="extract" role="tab" aria-selected="false">Paste-to-Task</button>
+        </div>
+
+        <div id="ai-error" class="inline-alert inline-alert-danger" hidden></div>
+
+        <!-- Mode: Ask AI -->
+        <div id="ai-panel-chat" class="ai-panel">
+          <div class="chip-row">
+            <button type="button" class="mini-date-chip" data-ai-prompt="What is currently blocking our next release and who owns it?">Blockers &amp; owners</button>
+            <button type="button" class="mini-date-chip" data-ai-prompt="Summarize our active sprint progress and risks.">Sprint summary</button>
+            <button type="button" class="mini-date-chip" data-ai-prompt="Give me a quick UAT, Preprod, and Prod readiness check.">Env readiness</button>
+            <button type="button" class="mini-date-chip" data-ai-prompt="What personal tasks should I prioritize today?">Personal today</button>
+          </div>
+          <div id="ai-chat-log" class="ai-chat-log">
+            <div class="ai-msg ai-msg-bot">Ask anything about your UAT / Preprod / Prod blockers, bugs, CRs, sprints, or personal tasks — I read your live workspace directly.</div>
+          </div>
+          <form id="ai-chat-form" class="ai-input-row" autocomplete="off">
+            <input id="ai-chat-input" class="input-control" type="text" placeholder="Ask about your releases, sprints, or tasks…" maxlength="1500" />
+            <button id="ai-chat-send" type="submit" class="btn btn-primary btn-sm">Ask</button>
+          </form>
+        </div>
+
+        <!-- Mode: Paste-to-Task -->
+        <div id="ai-panel-extract" class="ai-panel" hidden>
+          <p class="setting-desc" style="margin:0">Paste standup notes, a WhatsApp/Slack thread, or an email — AI splits it into Release Items, Sprint Tasks, and Personal Tasks for review.</p>
+          <textarea id="ai-extract-input" class="detail-notes-input" rows="4" placeholder="Example: UAT blocker: payment webhook timeout on v2.4.0 for Riya due Dec 28. Also pick up US-430 CSV export audit (3 pts) in current sprint. Remind me to pay rent tomorrow at 09:00."></textarea>
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            <button id="ai-extract-btn" type="button" class="btn btn-primary btn-sm">✨ Extract Tasks</button>
+          </div>
+          <div id="ai-extract-preview" class="ai-extract-preview" hidden></div>
+          <div id="ai-extract-actions" class="modal-actions" hidden>
+            <button id="ai-add-extracted-btn" type="button" class="btn btn-primary btn-sm">Add Extracted Tasks</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- In-Place Update Available Banner -->
     <div id="update-banner" class="update-banner" role="status" aria-live="polite" hidden>
       <div class="update-banner-text">
@@ -1276,8 +1360,9 @@
       <button id="toast-action" class="toast-action" type="button" hidden></button>
     </div>
 
-    <script src="excel-import.js?v=10"></script>
-    <script src="cloud-sync.js?v=10"></script>
-    <script src="app.js?v=10"></script>
+    <script src="excel-import.js?v=11"></script>
+    <script src="cloud-sync.js?v=11"></script>
+    <script src="ai-copilot.js?v=11"></script>
+    <script src="app.js?v=11"></script>
   </body>
 </html>
