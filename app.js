@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "3.3.1";
+  const APP_VERSION = "3.4.0";
   const STORAGE_KEY = "releasetrack_state_v1";
   const THEME_KEY = "releasetrack_theme_v1";
   const SWIPE_HINT_KEY = "releasetrack_swipe_hint_v1";
@@ -413,6 +413,100 @@
         },
       ],
       personalTasks: createStarterPersonalTasks(),
+      ...createStarterSprints(),
+    };
+  }
+
+  function createStarterSprints() {
+    const today = todayISO();
+    const s24 = "sp_24";
+    const s23 = "sp_23";
+    return {
+      sprints: [
+        {
+          id: s24,
+          name: "Sprint 24",
+          goal: "Auth hardening, SSO rollout & checkout CRs",
+          startDate: addDays(today, -6),
+          endDate: addDays(today, 8),
+          status: "active",
+        },
+        {
+          id: s23,
+          name: "Sprint 23",
+          goal: "Core summary emails & reporting polish",
+          startDate: addDays(today, -20),
+          endDate: addDays(today, -7),
+          status: "completed",
+        },
+      ],
+      sprintTasks: [
+        {
+          id: uid("st"),
+          sprintId: s24,
+          refId: "US-412",
+          title: "Implement SAML fallback flow for SSO login",
+          owner: "Karan",
+          points: "5",
+          status: "in_progress",
+          versionId: "ver_240",
+          notes: "Paired with FEAT-42 in UAT.",
+          createdAt: Date.now() - 5000_000,
+          completedAt: null,
+        },
+        {
+          id: uid("st"),
+          sprintId: s24,
+          refId: "TASK-88",
+          title: "Add retry exponential backoff for payment webhook",
+          owner: "Riya",
+          points: "3",
+          status: "in_review",
+          versionId: "ver_240",
+          notes: "Fixes BLK-14 once vendor firewall rule lands.",
+          createdAt: Date.now() - 4000_000,
+          completedAt: null,
+        },
+        {
+          id: uid("st"),
+          sprintId: s24,
+          refId: "US-415",
+          title: "Multi-currency rounding unit tests",
+          owner: "Meera",
+          points: "2",
+          status: "todo",
+          versionId: "ver_240",
+          notes: "",
+          createdAt: Date.now() - 3000_000,
+          completedAt: null,
+        },
+        {
+          id: uid("st"),
+          sprintId: s23,
+          refId: "US-398",
+          title: "Automated daily summary email template",
+          owner: "Meera",
+          points: "5",
+          status: "done",
+          versionId: "ver_240",
+          notes: "Shipped to Prod in v2.4.0.",
+          createdAt: Date.now() - 18000_000,
+          completedAt: Date.now() - 9000_000,
+        },
+        {
+          id: uid("st"),
+          sprintId: s23,
+          refId: "TASK-74",
+          title: "Archive old audit logs query optimization",
+          owner: "Arjun",
+          points: "3",
+          status: "done",
+          versionId: "ver_240",
+          notes: "Reduced P95 from 820ms to 110ms.",
+          createdAt: Date.now() - 17000_000,
+          completedAt: Date.now() - 8000_000,
+        },
+      ],
     };
   }
 
@@ -496,6 +590,35 @@
             createdAt: p.createdAt || Date.now(),
           }))
         : createStarterPersonalTasks(),
+      sprints: Array.isArray(parsed.sprints)
+        ? parsed.sprints.map((s) => ({
+            id: s.id || uid("sp"),
+            name: String(s.name || "Untitled Sprint"),
+            goal: String(s.goal || ""),
+            startDate: s.startDate || "",
+            endDate: s.endDate || "",
+            status: ["planning", "active", "completed"].includes(s.status) ? s.status : "planning",
+          }))
+        : createStarterSprints().sprints,
+      sprintTasks: Array.isArray(parsed.sprintTasks)
+        ? parsed.sprintTasks.map((t) => ({
+            id: t.id || uid("st"),
+            sprintId: t.sprintId || "",
+            refId: String(t.refId || ""),
+            title: String(t.title || "Untitled task"),
+            owner: String(t.owner || ""),
+            points: String(t.points ?? ""),
+            status: ["todo", "in_progress", "in_review", "done", "carried"].includes(t.status)
+              ? t.status
+              : "todo",
+            versionId: t.versionId || "",
+            notes: String(t.notes || ""),
+            createdAt: t.createdAt || Date.now(),
+            completedAt: t.completedAt || null,
+          }))
+        : Array.isArray(parsed.sprints)
+          ? []
+          : createStarterSprints().sprintTasks,
     };
   }
 
@@ -535,6 +658,11 @@
     personalDaily: false,
     editingPersonalId: null,
     peDaily: false,
+    activeSprintId: "auto", // auto | all | <sprintId>
+    sprintSearch: "",
+    sprintStatusFilter: "all",
+    editingSprintId: null,
+    editingSprintTaskId: null,
   };
 
   let excelState = {
@@ -598,6 +726,7 @@
     viewTitle: document.getElementById("view-title"),
     viewSubtitle: document.getElementById("view-subtitle"),
     navOpenCount: document.getElementById("nav-open-count"),
+    navSprintCount: document.getElementById("nav-sprint-count"),
     navPersonalCount: document.getElementById("nav-personal-count"),
     navVersionCount: document.getElementById("nav-version-count"),
     navEnvUat: document.getElementById("nav-env-uat"),
@@ -619,6 +748,7 @@
     fabAdd: document.getElementById("fab-add"),
     tabOverview: document.getElementById("tab-overview"),
     tabItems: document.getElementById("tab-items"),
+    tabSprints: document.getElementById("tab-sprints"),
     tabPersonal: document.getElementById("tab-personal"),
     tabTimeline: document.getElementById("tab-timeline"),
     tabVersions: document.getElementById("tab-versions"),
@@ -783,6 +913,43 @@
     calendarModal: document.getElementById("calendar-modal"),
     calendarModalTitle: document.getElementById("calendar-modal-title"),
     modalCalendarGrid: document.getElementById("modal-calendar-grid"),
+    // Sprints
+    sprintSelect: document.getElementById("sprint-select"),
+    sprintNewBtn: document.getElementById("sprint-new-btn"),
+    sprintExportBtn: document.getElementById("sprint-export-btn"),
+    sprintSummaryArea: document.getElementById("sprint-summary-area"),
+    sprintQuickAdd: document.getElementById("sprint-quick-add"),
+    stQuickTitle: document.getElementById("st-quick-title"),
+    stQuickRef: document.getElementById("st-quick-ref"),
+    stQuickOwner: document.getElementById("st-quick-owner"),
+    stQuickPts: document.getElementById("st-quick-pts"),
+    sprintSearchInput: document.getElementById("sprint-search-input"),
+    sprintStatusFilter: document.getElementById("sprint-status-filter"),
+    sprintTasksContainer: document.getElementById("sprint-tasks-container"),
+    sprintModal: document.getElementById("sprint-modal"),
+    sprintModalTitle: document.getElementById("sprint-modal-title"),
+    sprintForm: document.getElementById("sprint-form"),
+    spName: document.getElementById("sp-name"),
+    spStatus: document.getElementById("sp-status"),
+    spGoal: document.getElementById("sp-goal"),
+    spStart: document.getElementById("sp-start"),
+    spEnd: document.getElementById("sp-end"),
+    spDeleteBtn: document.getElementById("sp-delete-btn"),
+    sprintTaskSheet: document.getElementById("sprint-task-sheet"),
+    closeStSheet: document.getElementById("close-st-sheet"),
+    stEditForm: document.getElementById("st-edit-form"),
+    steTitle: document.getElementById("ste-title"),
+    steSprint: document.getElementById("ste-sprint"),
+    steStatus: document.getElementById("ste-status"),
+    steRef: document.getElementById("ste-ref"),
+    steOwner: document.getElementById("ste-owner"),
+    stePts: document.getElementById("ste-pts"),
+    steVersion: document.getElementById("ste-version"),
+    steNotes: document.getElementById("ste-notes"),
+    steDeleteBtn: document.getElementById("ste-delete-btn"),
+    stePromoteBtn: document.getElementById("ste-promote-btn"),
+    repIncSprint: document.getElementById("rep-inc-sprint"),
+    settingsExportSprintBtn: document.getElementById("settings-export-sprint-btn"),
   };
 
   // --- Lookups ---
@@ -925,6 +1092,7 @@
     renderTabVisibility();
     if (ui.tab === "overview") renderOverview();
     if (ui.tab === "items") renderItemsTab();
+    if (ui.tab === "sprints") renderSprintsTab();
     if (ui.tab === "personal") renderPersonalTab();
     if (ui.tab === "timeline") renderTimelineTab();
     if (ui.tab === "versions") renderVersionsTab();
@@ -936,8 +1104,15 @@
     const active = state.items.filter((i) => !isClosedStatus(i.status));
     const blockers = active.filter((i) => i.type === "blocker" || i.status === "blocked").length;
     const personalOpen = (state.personalTasks || []).filter((p) => !p.done).length;
+    const activeSprint = (state.sprints || []).find((s) => s.status === "active");
+    const activeSprintOpen = activeSprint
+      ? (state.sprintTasks || []).filter(
+          (t) => t.sprintId === activeSprint.id && t.status !== "done" && t.status !== "carried"
+        ).length
+      : 0;
 
     el.navOpenCount.textContent = String(active.length);
+    if (el.navSprintCount) el.navSprintCount.textContent = String(activeSprintOpen);
     if (el.navPersonalCount) el.navPersonalCount.textContent = String(personalOpen);
     el.navVersionCount.textContent = String(state.versions.length);
     el.navEnvUat.textContent = String(active.filter((i) => i.env === "uat").length);
@@ -984,6 +1159,7 @@
     const meta = {
       overview: ["Overview", "UAT · Preprod · Prod release readiness"],
       items: ["Project Tasks", "Blockers, bugs, features & change requests"],
+      sprints: ["Sprint Tasks", "Current sprint commitments & permanent history"],
       personal: ["Personal Tasks", "Simple everyday to-dos — just type & add"],
       timeline: ["Timelines", "Release milestones, CR windows & Excel upload"],
       versions: ["Versions", "Manage release cuts & environment dates"],
@@ -991,12 +1167,13 @@
 
     el.viewTitle.textContent = meta[0];
     el.viewSubtitle.textContent = meta[1];
-    if (el.headerAddBtn) el.headerAddBtn.hidden = ui.tab === "personal";
+    if (el.headerAddBtn) el.headerAddBtn.hidden = ui.tab === "personal" || ui.tab === "sprints";
   }
 
   function renderTabVisibility() {
     el.tabOverview.hidden = ui.tab !== "overview";
     el.tabItems.hidden = ui.tab !== "items";
+    if (el.tabSprints) el.tabSprints.hidden = ui.tab !== "sprints";
     if (el.tabPersonal) el.tabPersonal.hidden = ui.tab !== "personal";
     el.tabTimeline.hidden = ui.tab !== "timeline";
     el.tabVersions.hidden = ui.tab !== "versions";
@@ -1130,6 +1307,22 @@
       : `<div class="empty-state" style="padding:20px"><h3>No upcoming milestones</h3><p style="margin-bottom:0">Upload an Excel sheet or add release dates.</p></div>`;
 
     const personalOpen = (state.personalTasks || []).filter((p) => !p.done).length;
+    const activeSp = (state.sprints || []).find((s) => s.status === "active") || (state.sprints || [])[0];
+    const spTasks = activeSp ? (state.sprintTasks || []).filter((t) => t.sprintId === activeSp.id) : [];
+    const spDone = spTasks.filter((t) => t.status === "done").length;
+    const sprintStrip = activeSp
+      ? `
+      <div class="personal-overview-strip" data-go-tab="sprints">
+        <div class="milestone-left">
+          <span class="env-dot env-dot-preprod"></span>
+          <div>
+            <div class="milestone-title">${escapeHTML(activeSp.name)} · Sprint Tasks</div>
+            <div class="milestone-sub">${spDone}/${spTasks.length} done${activeSp.endDate ? ` · Ends ${escapeHTML(formatDate(activeSp.endDate))}` : ""} · ${state.sprints.length} sprint${state.sprints.length === 1 ? "" : "s"} stored</div>
+          </div>
+        </div>
+        <span class="section-link">Open →</span>
+      </div>`
+      : "";
     const personalStrip = `
       <div class="personal-overview-strip" data-go-tab="personal">
         <div class="milestone-left">
@@ -1145,6 +1338,7 @@
 
     el.tabOverview.innerHTML = `
       <div class="env-grid">${envCards}</div>
+      ${sprintStrip}
       ${personalStrip}
       ${spotlightHTML}
       <div class="upload-banner">
@@ -2695,7 +2889,7 @@
         "Clear all",
         () => {
           snapshotForUndo();
-          state = { version: 1, versions: [], items: [], personalTasks: [] };
+          state = { version: 1, versions: [], items: [], personalTasks: [], sprints: [], sprintTasks: [] };
           saveState();
           closeDrawer();
           render();
@@ -2741,6 +2935,10 @@
           el.personalEditSheet.hidden = true;
           return;
         }
+        if (el.sprintTaskSheet && !el.sprintTaskSheet.hidden) {
+          el.sprintTaskSheet.hidden = true;
+          return;
+        }
         if (ui.selectedItemId) closeDrawer();
         return;
       }
@@ -2780,7 +2978,7 @@
   function handleLaunchParams() {
     const params = new URLSearchParams(window.location.search);
     const tab = params.get("tab");
-    if (tab && ["overview", "items", "personal", "timeline", "versions"].includes(tab)) {
+    if (tab && ["overview", "items", "sprints", "personal", "timeline", "versions"].includes(tab)) {
       ui.tab = tab;
     }
     if (params.get("action") === "add") {
@@ -3298,6 +3496,22 @@
       lines.push("");
     }
 
+    if (el.repIncSprint && el.repIncSprint.checked) {
+      const sp = (state.sprints || []).find((s) => s.status === "active");
+      if (sp) {
+        const stList = (state.sprintTasks || []).filter((t) => t.sprintId === sp.id);
+        const stDone = stList.filter((t) => t.status === "done").length;
+        lines.push(bold(isWA ? `⚡ ${sp.name} (${stDone}/${stList.length} done)` : `${sp.name.toUpperCase()} (${stDone}/${stList.length} DONE)`));
+        stList.forEach((t) => {
+          const ref = t.refId ? `[${t.refId}] ` : "";
+          const pts = t.points ? ` · ${t.points}pt` : "";
+          const own = t.owner ? ` · ${t.owner}` : "";
+          lines.push(`• ${ref}${t.title} (${SPRINT_STATUS_LABEL[t.status] || t.status}${own}${pts})`);
+        });
+        lines.push("");
+      }
+    }
+
     lines.push("Tracked via ReleaseTrack");
     return lines.join("\n").trim();
   }
@@ -3455,8 +3669,9 @@
     // Share Status Report
     el.headerReportBtn.addEventListener("click", openReportModal);
     el.itemsReportBtn.addEventListener("click", openReportModal);
-    [el.reportVersion, el.reportFormat, el.repIncBlockers, el.repIncBugs, el.repIncFeatures, el.repIncPersonal].forEach(
+    [el.reportVersion, el.reportFormat, el.repIncBlockers, el.repIncBugs, el.repIncFeatures, el.repIncSprint, el.repIncPersonal].forEach(
       (ctrl) => {
+        if (!ctrl) return;
         ctrl.addEventListener("change", () => {
           el.reportPreview.value = buildStatusReportText();
         });
@@ -3784,6 +3999,470 @@
     });
   }
 
+  // --- Sprint Tasks & Permanent History Archive ---
+  const SPRINT_STATUS_LABEL = {
+    todo: "To Do",
+    in_progress: "In Progress",
+    in_review: "In Review",
+    done: "Done",
+    carried: "Carried Over",
+  };
+
+  function getSprintById(id) {
+    return (state.sprints || []).find((s) => s.id === id) || null;
+  }
+
+  function resolveSelectedSprintId() {
+    const sprints = state.sprints || [];
+    if (ui.activeSprintId === "all") return "all";
+    if (ui.activeSprintId !== "auto" && sprints.some((s) => s.id === ui.activeSprintId)) {
+      return ui.activeSprintId;
+    }
+    const active = sprints.find((s) => s.status === "active") || sprints[0];
+    return active ? active.id : "all";
+  }
+
+  function renderSprintsTab() {
+    const sprints = state.sprints || [];
+    const selId = resolveSelectedSprintId();
+    const totalArchivedTasks = (state.sprintTasks || []).length;
+
+    el.sprintSelect.innerHTML =
+      sprints
+        .map((s) => {
+          const badge = s.status === "active" ? " (Active)" : s.status === "completed" ? " (Archived)" : " (Planning)";
+          return `<option value="${escapeHTML(s.id)}">${escapeHTML(s.name)}${badge}</option>`;
+        })
+        .join("") +
+      `<option value="all">All Sprints Archive (${totalArchivedTasks} tasks)</option>`;
+    el.sprintSelect.value = selId;
+
+    const currentSprint = selId === "all" ? null : getSprintById(selId);
+    el.sprintQuickAdd.hidden = !currentSprint;
+
+    // Summary card
+    if (currentSprint) {
+      const spTasks = (state.sprintTasks || []).filter((t) => t.sprintId === currentSprint.id);
+      const done = spTasks.filter((t) => t.status === "done").length;
+      const carried = spTasks.filter((t) => t.status === "carried").length;
+      const open = spTasks.length - done - carried;
+      const pct = spTasks.length ? Math.round((done / spTasks.length) * 100) : 0;
+      const ptsTotal = spTasks.reduce((sum, t) => sum + (Number(t.points) || 0), 0);
+      const ptsDone = spTasks
+        .filter((t) => t.status === "done")
+        .reduce((sum, t) => sum + (Number(t.points) || 0), 0);
+      const statusCls =
+        currentSprint.status === "completed"
+          ? "st-status-done"
+          : currentSprint.status === "active"
+            ? "st-status-in_progress"
+            : "st-status-todo";
+      const statusText =
+        currentSprint.status === "completed"
+          ? "Archived"
+          : currentSprint.status === "active"
+            ? "Active"
+            : "Planning";
+
+      el.sprintSummaryArea.innerHTML = `
+        <div class="card spotlight-card">
+          <div class="section-header" style="margin-bottom:4px">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:17px">${escapeHTML(currentSprint.name)}</strong>
+              <span class="status-pill ${statusCls}">${statusText}</span>
+              ${currentSprint.startDate || currentSprint.endDate ? `<span class="meta-pill">${escapeHTML(formatDate(currentSprint.startDate))} → ${escapeHTML(formatDate(currentSprint.endDate))}</span>` : ""}
+            </div>
+            <div style="display:flex;gap:4px">
+              ${currentSprint.status === "active" && open > 0 ? `<button type="button" class="section-link" id="sprint-close-carry-btn">Close &amp; Carry Over</button>` : ""}
+              <button type="button" class="section-link" id="sprint-edit-btn">Edit</button>
+            </div>
+          </div>
+          ${currentSprint.goal ? `<p style="margin:2px 0 0;font-size:13px;color:var(--text-secondary)">${escapeHTML(currentSprint.goal)}</p>` : ""}
+          <div class="sprint-stats-row">
+            <span class="meta-pill">${spTasks.length} Total</span>
+            <span class="status-pill st-status-done">${done} Done</span>
+            <span class="status-pill st-status-in_progress">${open} Open</span>
+            ${carried > 0 ? `<span class="status-pill st-status-carried">${carried} Carried</span>` : ""}
+            ${ptsTotal > 0 ? `<span class="sprint-pts-pill">${ptsDone}/${ptsTotal} pts</span>` : ""}
+          </div>
+          <div class="progress-meta">
+            <span>${done} of ${spTasks.length} tasks completed</span>
+            <strong style="color:var(--accent)">${pct}%</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill" data-progress="${pct}" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    } else {
+      const allTasks = state.sprintTasks || [];
+      const done = allTasks.filter((t) => t.status === "done").length;
+      el.sprintSummaryArea.innerHTML = `
+        <div class="card">
+          <div class="section-header" style="margin-bottom:2px">
+            <h2 class="section-title">Permanent Sprint Archive</h2>
+            <span class="ver-pill">${sprints.length} Sprint${sprints.length === 1 ? "" : "s"}</span>
+          </div>
+          <p style="margin:4px 0 0;font-size:13px;color:var(--text-secondary)">
+            Showing all <strong>${allTasks.length}</strong> recorded sprint tasks (${done} done) across every sprint for future reference.
+          </p>
+        </div>
+      `;
+    }
+
+    // Filter tasks
+    let list = (state.sprintTasks || []).slice();
+    if (selId !== "all") list = list.filter((t) => t.sprintId === selId);
+    if (ui.sprintStatusFilter !== "all") list = list.filter((t) => t.status === ui.sprintStatusFilter);
+    const q = ui.sprintSearch.trim().toLowerCase();
+    if (q) {
+      list = list.filter((t) => {
+        const sp = getSprintById(t.sprintId);
+        return (
+          t.title.toLowerCase().includes(q) ||
+          (t.refId && t.refId.toLowerCase().includes(q)) ||
+          (t.owner && t.owner.toLowerCase().includes(q)) ||
+          (t.notes && t.notes.toLowerCase().includes(q)) ||
+          (sp && sp.name.toLowerCase().includes(q))
+        );
+      });
+    }
+    list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    if (!list.length) {
+      el.sprintTasksContainer.innerHTML = `
+        <div class="empty-state">
+          <h3>No sprint tasks here yet</h3>
+          <p style="margin-bottom:0">${currentSprint ? "Add the tasks you're picking up above — stored permanently for future reference." : "Create a new sprint to start logging sprint commitments."}</p>
+        </div>
+      `;
+      return;
+    }
+
+    el.sprintTasksContainer.innerHTML = list
+      .map((t) => {
+        const sp = getSprintById(t.sprintId);
+        const ver = getVersionById(t.versionId);
+        return `
+          <div class="st-card spotlight-card status-${escapeHTML(t.status)}" data-st-id="${escapeHTML(t.id)}">
+            <div class="item-card-top">
+              <div class="item-badges">
+                ${selId === "all" && sp ? `<span class="ver-pill">${escapeHTML(sp.name)}</span>` : ""}
+                ${t.refId ? `<span class="ref-tag">${escapeHTML(t.refId)}</span>` : ""}
+                ${t.points ? `<span class="sprint-pts-pill">${escapeHTML(t.points)} pt${t.points === "1" ? "" : "s"}</span>` : ""}
+                ${ver ? `<span class="ver-pill">${escapeHTML(ver.name)}</span>` : ""}
+              </div>
+              <span class="status-pill st-status-${escapeHTML(t.status)}">${escapeHTML(SPRINT_STATUS_LABEL[t.status] || t.status)}</span>
+            </div>
+            <p class="item-title">${escapeHTML(t.title)}</p>
+            ${t.notes ? `<p class="p-notes-preview">${escapeHTML(t.notes)}</p>` : ""}
+            <div class="item-meta">
+              ${t.owner ? `<span class="meta-pill">${escapeHTML(t.owner)}</span>` : ""}
+              <span class="meta-pill">Picked ${escapeHTML(formatShortTs(t.createdAt))}</span>
+              ${t.completedAt ? `<span class="meta-pill">Done ${escapeHTML(formatShortTs(t.completedAt))}</span>` : ""}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    runViewChoreography(el.tabSprints);
+  }
+
+  function openSprintModal(sprintId = null) {
+    ui.editingSprintId = sprintId;
+    if (sprintId) {
+      const s = getSprintById(sprintId);
+      if (!s) return;
+      el.sprintModalTitle.textContent = `Edit ${s.name}`;
+      el.spName.value = s.name;
+      el.spStatus.value = s.status;
+      el.spGoal.value = s.goal || "";
+      el.spStart.value = s.startDate || "";
+      el.spEnd.value = s.endDate || "";
+      el.spDeleteBtn.hidden = false;
+    } else {
+      const nextNum = (state.sprints || []).length + 23;
+      el.sprintModalTitle.textContent = "New Sprint";
+      el.spName.value = `Sprint ${nextNum}`;
+      el.spStatus.value = "active";
+      el.spGoal.value = "";
+      el.spStart.value = todayISO();
+      el.spEnd.value = addDays(todayISO(), 13);
+      el.spDeleteBtn.hidden = true;
+    }
+    openModal("sprint-modal");
+    setTimeout(() => el.spName.focus(), 40);
+  }
+
+  function openSprintTaskSheet(id) {
+    const t = (state.sprintTasks || []).find((x) => x.id === id);
+    if (!t) return;
+    ui.editingSprintTaskId = id;
+    el.steSprint.innerHTML = (state.sprints || [])
+      .map((s) => `<option value="${escapeHTML(s.id)}">${escapeHTML(s.name)}</option>`)
+      .join("");
+    el.steVersion.innerHTML =
+      `<option value="">None</option>` +
+      state.versions.map((v) => `<option value="${escapeHTML(v.id)}">${escapeHTML(v.name)}</option>`).join("");
+
+    el.steTitle.value = t.title;
+    el.steSprint.value = t.sprintId;
+    el.steStatus.value = t.status;
+    el.steRef.value = t.refId || "";
+    el.steOwner.value = t.owner || "";
+    el.stePts.value = t.points || "";
+    el.steVersion.value = t.versionId || "";
+    el.steNotes.value = t.notes || "";
+    el.sprintTaskSheet.hidden = false;
+    setTimeout(() => el.steTitle.focus(), 60);
+  }
+
+  function closeAndCarryOverSprint(sprintId) {
+    const sp = getSprintById(sprintId);
+    if (!sp) return;
+    const unfinished = (state.sprintTasks || []).filter(
+      (t) => t.sprintId === sprintId && t.status !== "done" && t.status !== "carried"
+    );
+    openConfirm(
+      `Archive ${sp.name} & carry over?`,
+      `This archives ${sp.name} permanently and copies ${unfinished.length} unfinished task${unfinished.length === 1 ? "" : "s"} into a new active sprint while keeping the original history.`,
+      "Archive & Carry Over",
+      () => {
+        snapshotForUndo();
+        sp.status = "completed";
+        const newSpId = uid("sp");
+        const nextNum = (state.sprints || []).length + 23;
+        const newSp = {
+          id: newSpId,
+          name: `Sprint ${nextNum}`,
+          goal: `Carry-over from ${sp.name}`,
+          startDate: todayISO(),
+          endDate: addDays(todayISO(), 13),
+          status: "active",
+        };
+        state.sprints.unshift(newSp);
+        unfinished.forEach((t) => {
+          t.status = "carried";
+          state.sprintTasks.unshift({
+            id: uid("st"),
+            sprintId: newSpId,
+            refId: t.refId,
+            title: t.title,
+            owner: t.owner,
+            points: t.points,
+            status: "todo",
+            versionId: t.versionId,
+            notes: t.notes ? `${t.notes}\n(Carried from ${sp.name})` : `Carried from ${sp.name}`,
+            createdAt: Date.now(),
+            completedAt: null,
+          });
+        });
+        ui.activeSprintId = newSpId;
+        saveState();
+        render();
+        showToast(`Archived ${sp.name} · created ${newSp.name}`, "Undo", undoLast);
+      }
+    );
+  }
+
+  function exportSprintsCSV() {
+    const rows = [["Sprint", "Sprint Status", "Start", "End", "Ticket ID", "Title", "Owner", "Points", "Task Status", "Version", "Notes"]];
+    (state.sprintTasks || []).forEach((t) => {
+      const sp = getSprintById(t.sprintId);
+      const ver = getVersionById(t.versionId);
+      rows.push([
+        sp ? sp.name : "",
+        sp ? sp.status : "",
+        sp ? sp.startDate || "" : "",
+        sp ? sp.endDate || "" : "",
+        t.refId || "",
+        t.title || "",
+        t.owner || "",
+        t.points || "",
+        SPRINT_STATUS_LABEL[t.status] || t.status,
+        ver ? ver.name : "",
+        t.notes || "",
+      ]);
+    });
+    downloadCSV(`releasetrack-sprints-archive-${todayISO()}.csv`, rows);
+    showToast(`Exported ${(state.sprintTasks || []).length} sprint tasks`);
+  }
+
+  function bindSprintEvents() {
+    el.sprintSelect.addEventListener("change", () => {
+      ui.activeSprintId = el.sprintSelect.value;
+      renderSprintsTab();
+    });
+    el.sprintNewBtn.addEventListener("click", () => openSprintModal(null));
+    el.sprintExportBtn.addEventListener("click", exportSprintsCSV);
+    el.settingsExportSprintBtn.addEventListener("click", exportSprintsCSV);
+
+    el.sprintSummaryArea.addEventListener("click", (e) => {
+      if (e.target.closest("#sprint-edit-btn")) {
+        const id = resolveSelectedSprintId();
+        if (id && id !== "all") openSprintModal(id);
+      } else if (e.target.closest("#sprint-close-carry-btn")) {
+        const id = resolveSelectedSprintId();
+        if (id && id !== "all") closeAndCarryOverSprint(id);
+      }
+    });
+
+    el.sprintQuickAdd.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const spId = resolveSelectedSprintId();
+      const title = el.stQuickTitle.value.trim();
+      if (!spId || spId === "all" || !title) return;
+      if (!Array.isArray(state.sprintTasks)) state.sprintTasks = [];
+      state.sprintTasks.unshift({
+        id: uid("st"),
+        sprintId: spId,
+        refId: el.stQuickRef.value.trim(),
+        title,
+        owner: el.stQuickOwner.value.trim(),
+        points: el.stQuickPts.value,
+        status: "todo",
+        versionId: "",
+        notes: "",
+        createdAt: Date.now(),
+        completedAt: null,
+      });
+      el.stQuickTitle.value = "";
+      el.stQuickRef.value = "";
+      el.stQuickPts.value = "";
+      saveState();
+      haptic(10);
+      render();
+      showToast("Sprint task saved");
+    });
+
+    el.sprintSearchInput.addEventListener("input", () => {
+      ui.sprintSearch = el.sprintSearchInput.value;
+      renderSprintsTab();
+    });
+    el.sprintStatusFilter.addEventListener("change", () => {
+      ui.sprintStatusFilter = el.sprintStatusFilter.value;
+      renderSprintsTab();
+    });
+    el.sprintTasksContainer.addEventListener("click", (e) => {
+      const card = e.target.closest("[data-st-id]");
+      if (card) openSprintTaskSheet(card.dataset.stId);
+    });
+
+    el.sprintForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = el.spName.value.trim();
+      if (!name) return;
+      const data = {
+        name,
+        status: el.spStatus.value,
+        goal: el.spGoal.value.trim(),
+        startDate: el.spStart.value,
+        endDate: el.spEnd.value,
+      };
+      if (ui.editingSprintId) {
+        const sp = getSprintById(ui.editingSprintId);
+        if (sp) Object.assign(sp, data);
+        showToast(`${name} updated`);
+      } else {
+        const id = uid("sp");
+        if (!Array.isArray(state.sprints)) state.sprints = [];
+        state.sprints.unshift({ id, ...data });
+        ui.activeSprintId = id;
+        showToast(`${name} created`);
+      }
+      saveState();
+      closeModal("sprint-modal");
+      render();
+    });
+
+    el.spDeleteBtn.addEventListener("click", () => {
+      const id = ui.editingSprintId;
+      const sp = getSprintById(id);
+      if (!sp) return;
+      closeModal("sprint-modal");
+      openConfirm(
+        `Delete ${sp.name}?`,
+        "This permanently removes this sprint and its logged tasks.",
+        "Delete sprint",
+        () => {
+          snapshotForUndo();
+          state.sprints = state.sprints.filter((s) => s.id !== id);
+          state.sprintTasks = state.sprintTasks.filter((t) => t.sprintId !== id);
+          ui.activeSprintId = "auto";
+          saveState();
+          render();
+          showToast(`${sp.name} deleted`, "Undo", undoLast);
+        }
+      );
+    });
+
+    el.closeStSheet.addEventListener("click", () => (el.sprintTaskSheet.hidden = true));
+    el.sprintTaskSheet.addEventListener("click", (e) => {
+      if (e.target === el.sprintTaskSheet) el.sprintTaskSheet.hidden = true;
+    });
+
+    el.stEditForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const t = (state.sprintTasks || []).find((x) => x.id === ui.editingSprintTaskId);
+      const title = el.steTitle.value.trim();
+      if (!t || !title) return;
+      const wasDone = t.status === "done";
+      t.title = title;
+      t.sprintId = el.steSprint.value;
+      t.status = el.steStatus.value;
+      t.refId = el.steRef.value.trim();
+      t.owner = el.steOwner.value.trim();
+      t.points = el.stePts.value;
+      t.versionId = el.steVersion.value;
+      t.notes = el.steNotes.value.trim();
+      if (t.status === "done" && !wasDone) {
+        t.completedAt = Date.now();
+        spawnConfetti();
+      } else if (t.status !== "done") {
+        t.completedAt = null;
+      }
+      saveState();
+      el.sprintTaskSheet.hidden = true;
+      render();
+      showToast("Sprint task updated");
+    });
+
+    el.steDeleteBtn.addEventListener("click", () => {
+      const id = ui.editingSprintTaskId;
+      if (!id) return;
+      snapshotForUndo();
+      state.sprintTasks = (state.sprintTasks || []).filter((t) => t.id !== id);
+      el.sprintTaskSheet.hidden = true;
+      saveState();
+      render();
+      showToast("Sprint task deleted", "Undo", undoLast);
+    });
+
+    el.stePromoteBtn.addEventListener("click", () => {
+      const t = (state.sprintTasks || []).find((x) => x.id === ui.editingSprintTaskId);
+      if (!t) return;
+      state.items.unshift({
+        id: uid(),
+        refId: t.refId || "",
+        title: t.title,
+        type: "feature",
+        env: "uat",
+        versionId: t.versionId || state.versions[0]?.id || "",
+        status: "open",
+        priority: "medium",
+        owner: t.owner || "",
+        startDate: todayISO(),
+        targetDate: addDays(todayISO(), 5),
+        notes: t.notes || `Promoted from ${getSprintById(t.sprintId)?.name || "sprint"}`,
+        subtasks: [],
+        createdAt: Date.now(),
+      });
+      saveState();
+      el.sprintTaskSheet.hidden = true;
+      render();
+      showToast("Copied to UAT Release Items!");
+    });
+  }
+
   // --- Boot ---
   initTheme();
   initInstallUI();
@@ -3791,6 +4470,7 @@
   bindUpdateAndSyncEvents();
   bindNewFeatureEvents();
   bindCalendarEvents();
+  bindSprintEvents();
   handleLaunchParams();
   render();
   refreshNotifUI();

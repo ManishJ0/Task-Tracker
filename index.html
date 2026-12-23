@@ -16,7 +16,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="styles.css?v=8" />
+    <link rel="stylesheet" href="styles.css?v=9" />
   </head>
   <body>
     <!-- Ambient GPU-composited Aurora Background -->
@@ -78,6 +78,16 @@
             </span>
             <span class="nav-label">Project</span>
             <span id="nav-open-count" class="nav-count">0</span>
+          </button>
+
+          <button class="nav-item" data-tab="sprints" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+              </svg>
+            </span>
+            <span class="nav-label">Sprints</span>
+            <span id="nav-sprint-count" class="nav-count">0</span>
           </button>
 
           <button class="nav-item" data-tab="personal" type="button">
@@ -213,6 +223,10 @@
 
             <!-- TAB: ITEMS -->
             <section id="tab-items" class="tab-panel" hidden>
+              <div class="subtab-switcher" role="tablist" aria-label="Project sections">
+                <button type="button" class="subtab-btn active" data-go-tab="items" role="tab" aria-selected="true">Release Items</button>
+                <button type="button" class="subtab-btn" data-go-tab="sprints" role="tab" aria-selected="false">Sprint Tasks</button>
+              </div>
               <div class="filter-bar">
                 <div class="search-wrap">
                   <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -285,6 +299,69 @@
               </div>
 
               <div id="items-list-container" class="items-container" aria-live="polite"></div>
+            </section>
+
+            <!-- TAB: SPRINTS (Permanent Sprint Task Log & History) -->
+            <section id="tab-sprints" class="tab-panel" hidden>
+              <div class="subtab-switcher" role="tablist" aria-label="Project sections">
+                <button type="button" class="subtab-btn" data-go-tab="items" role="tab" aria-selected="false">Release Items</button>
+                <button type="button" class="subtab-btn active" data-go-tab="sprints" role="tab" aria-selected="true">Sprint Tasks</button>
+              </div>
+
+              <div class="sprint-toolbar">
+                <select id="sprint-select" class="select-control sprint-select" aria-label="Select sprint"></select>
+                <div class="sprint-toolbar-actions">
+                  <button id="sprint-new-btn" class="btn btn-primary btn-sm" type="button">+ New Sprint</button>
+                  <button id="sprint-export-btn" class="btn btn-secondary btn-sm" type="button">Export CSV</button>
+                </div>
+              </div>
+
+              <div id="sprint-summary-area"></div>
+
+              <form id="sprint-quick-add" class="personal-add-card" autocomplete="off">
+                <div class="personal-add-row">
+                  <span class="personal-add-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                  </span>
+                  <input id="st-quick-title" type="text" placeholder="Add a sprint task we're picking up…" aria-label="New sprint task title" maxlength="220" />
+                  <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                </div>
+                <div class="sprint-quick-meta">
+                  <input id="st-quick-ref" class="input-control sprint-mini-input" type="text" placeholder="ID (US-420)" maxlength="24" />
+                  <input id="st-quick-owner" class="input-control sprint-mini-input" type="text" placeholder="Owner" maxlength="40" />
+                  <select id="st-quick-pts" class="select-control sprint-mini-select" aria-label="Story points">
+                    <option value="">Pts</option>
+                    <option value="1">1 pt</option>
+                    <option value="2">2 pts</option>
+                    <option value="3">3 pts</option>
+                    <option value="5">5 pts</option>
+                    <option value="8">8 pts</option>
+                    <option value="13">13 pts</option>
+                  </select>
+                </div>
+              </form>
+
+              <div class="sprint-filter-row">
+                <div class="search-wrap" style="flex:1">
+                  <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                  <input id="sprint-search-input" class="input-control" style="padding-left:34px" type="search" placeholder="Search sprint tasks, IDs, owners (all history)…" autocomplete="off" />
+                </div>
+                <select id="sprint-status-filter" class="select-control" style="width:auto;min-width:130px" aria-label="Filter sprint status">
+                  <option value="all">All statuses</option>
+                  <option value="todo">To Do</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="in_review">In Review</option>
+                  <option value="done">Done</option>
+                  <option value="carried">Carried Over</option>
+                </select>
+              </div>
+
+              <div id="sprint-tasks-container" class="items-container" aria-live="polite"></div>
             </section>
 
             <!-- TAB: PERSONAL TASKS (Dead-simple everyday tasks) -->
@@ -866,10 +943,11 @@
           <div class="setting-row">
             <div>
               <h3 class="setting-title">Export to Excel / CSV</h3>
-              <p class="setting-desc">Download Project items &amp; version dates (opens cleanly in Excel).</p>
+              <p class="setting-desc">Download Project, Sprint history &amp; Personal tasks (opens cleanly in Excel).</p>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button id="settings-export-project-btn" class="btn btn-secondary btn-sm" type="button">Project CSV</button>
+              <button id="settings-export-sprint-btn" class="btn btn-secondary btn-sm" type="button">Sprints CSV</button>
               <button id="settings-export-personal-btn" class="btn btn-secondary btn-sm" type="button">Personal CSV</button>
             </div>
           </div>
@@ -1006,6 +1084,7 @@
             <label class="toggle-chip"><input id="rep-inc-blockers" type="checkbox" checked /><span>Blockers</span></label>
             <label class="toggle-chip"><input id="rep-inc-bugs" type="checkbox" checked /><span>Bugs</span></label>
             <label class="toggle-chip"><input id="rep-inc-features" type="checkbox" checked /><span>Features &amp; CRs</span></label>
+            <label class="toggle-chip"><input id="rep-inc-sprint" type="checkbox" /><span>Active Sprint</span></label>
             <label class="toggle-chip"><input id="rep-inc-personal" type="checkbox" /><span>Personal</span></label>
           </div>
         </div>
@@ -1022,6 +1101,138 @@
             <button id="report-share-btn" type="button" class="btn btn-primary btn-sm">Share…</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Add / Edit Sprint Modal -->
+    <div id="sprint-modal" class="modal-overlay" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sprint-modal-title">
+        <div class="modal-header">
+          <h2 id="sprint-modal-title" class="modal-title">New Sprint</h2>
+          <button class="icon-btn icon-btn-sm" type="button" data-close-modal="sprint-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <form id="sprint-form" autocomplete="off">
+          <div class="sheet-grid-2">
+            <div class="field">
+              <label for="sp-name" class="field-label">Sprint Name</label>
+              <input id="sp-name" class="input-control" type="text" placeholder="e.g. Sprint 25" maxlength="60" required />
+            </div>
+            <div class="field">
+              <label for="sp-status" class="field-label">Status</label>
+              <select id="sp-status" class="input-control">
+                <option value="planning">Planning</option>
+                <option value="active">Active</option>
+                <option value="completed">Completed / Archived</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="sp-goal" class="field-label">Sprint Goal / Focus</label>
+            <input id="sp-goal" class="input-control" type="text" placeholder="What are we aiming to deliver?" maxlength="140" />
+          </div>
+          <div class="sheet-grid-2">
+            <div class="field">
+              <label for="sp-start" class="field-label">Start Date</label>
+              <div class="date-input-wrap">
+                <input id="sp-start" class="input-control" type="date" />
+                <button type="button" class="cal-trigger-btn" data-open-cal="sp-start" aria-label="Pick sprint start date">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="sp-end" class="field-label">End Date</label>
+              <div class="date-input-wrap">
+                <input id="sp-end" class="input-control" type="date" />
+                <button type="button" class="cal-trigger-btn" data-open-cal="sp-end" aria-label="Pick sprint end date">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="sp-delete-btn" type="button" class="btn btn-danger-ghost btn-sm" hidden style="margin-right:auto">Delete</button>
+            <button type="button" class="btn btn-ghost" data-close-modal="sprint-modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Sprint</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Edit Sprint Task Bottom Sheet / Modal -->
+    <div id="sprint-task-sheet" class="sheet-overlay" hidden>
+      <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="st-sheet-title">
+        <div class="sheet-handle mobile-only" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <h2 id="st-sheet-title" class="modal-title">Edit sprint task</h2>
+          <button id="close-st-sheet" class="icon-btn icon-btn-sm" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <form id="st-edit-form" class="sheet-form" autocomplete="off">
+          <input id="ste-title" class="sheet-title-input" type="text" maxlength="220" placeholder="Sprint task title" required />
+          <div class="sheet-grid-2">
+            <div class="field">
+              <label for="ste-sprint" class="field-label">Sprint</label>
+              <select id="ste-sprint" class="input-control"></select>
+            </div>
+            <div class="field">
+              <label for="ste-status" class="field-label">Status</label>
+              <select id="ste-status" class="input-control">
+                <option value="todo">To Do</option>
+                <option value="in_progress">In Progress</option>
+                <option value="in_review">In Review</option>
+                <option value="done">Done</option>
+                <option value="carried">Carried Over</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ste-ref" class="field-label">Story / Ticket ID</label>
+              <input id="ste-ref" class="input-control" type="text" placeholder="e.g. US-412" maxlength="30" />
+            </div>
+            <div class="field">
+              <label for="ste-owner" class="field-label">Owner</label>
+              <input id="ste-owner" class="input-control" type="text" placeholder="Assignee" maxlength="50" />
+            </div>
+            <div class="field">
+              <label for="ste-pts" class="field-label">Story Points</label>
+              <select id="ste-pts" class="input-control">
+                <option value="">None</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="5">5</option>
+                <option value="8">8</option>
+                <option value="13">13</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ste-version" class="field-label">Target Version</label>
+              <select id="ste-version" class="input-control"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ste-notes" class="field-label">Notes / PR Link / Acceptance Criteria</label>
+            <textarea id="ste-notes" class="detail-notes-input" rows="3" placeholder="Save details for future reference…"></textarea>
+          </div>
+          <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <button id="ste-delete-btn" type="button" class="btn btn-danger-ghost btn-sm">Delete</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button id="ste-promote-btn" type="button" class="btn btn-secondary btn-sm" title="Copy to UAT release items">→ UAT</button>
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
 
@@ -1065,8 +1276,8 @@
       <button id="toast-action" class="toast-action" type="button" hidden></button>
     </div>
 
-    <script src="excel-import.js?v=8"></script>
-    <script src="cloud-sync.js?v=8"></script>
-    <script src="app.js?v=8"></script>
+    <script src="excel-import.js?v=9"></script>
+    <script src="cloud-sync.js?v=9"></script>
+    <script src="app.js?v=9"></script>
   </body>
 </html>
