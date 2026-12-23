@@ -770,6 +770,10 @@ code {
   height: 30px;
 }
 
+.icon-btn.mobile-only {
+  display: none;
+}
+
 /* Environment Dots with Live Pulse */
 .env-dot {
   position: relative;
@@ -2274,7 +2278,7 @@ code {
   animation: grad-shift 6s ease infinite;
   color: #fff;
   box-shadow: var(--shadow-glow);
-  display: grid;
+  display: none;
   place-items: center;
   z-index: 38;
   transition: transform 0.24s var(--ease-bouncy);
@@ -2307,7 +2311,7 @@ code {
   transform: rotate(45deg);
 }
 
-/* Floating Glass Bottom Dock with Sliding Active Pill */
+/* Floating Glass Bottom Dock with Sliding Active Pill (mobile only) */
 .bottom-nav {
   position: fixed;
   left: 12px;
@@ -2321,7 +2325,7 @@ code {
   -webkit-backdrop-filter: blur(22px) saturate(165%);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-md), var(--specular);
-  display: grid;
+  display: none;
   grid-template-columns: repeat(5, 1fr);
   z-index: 35;
 }
@@ -2644,20 +2648,19 @@ code {
 @keyframes banner-drop {
   0% {
     opacity: 0;
-    transform: translate3d(-50%, -14px, 0) scale(0.95);
+    transform: translate3d(0, 14px, 0) scale(0.95);
   }
   100% {
     opacity: 1;
-    transform: translate3d(-50%, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 /* Update Available Floating Banner */
 .update-banner {
   position: fixed;
-  top: calc(14px + env(safe-area-inset-top));
-  left: 50%;
-  transform: translate3d(-50%, 0, 0);
+  bottom: 22px;
+  right: 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2770,6 +2773,123 @@ code {
   font-size: 11px;
   color: var(--text-muted);
   line-height: 1.4;
+}
+
+/* Project Items Action Row */
+.items-action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Personal Task Note Preview */
+.p-notes-preview {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.p-body {
+  cursor: pointer;
+}
+
+/* Report Modal */
+.report-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-chip input {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.report-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 210px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.report-textarea:focus {
+  border-color: var(--accent);
+  background: var(--surface-solid);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Reminders / Notifications Panel */
+.notif-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.notif-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.notif-time-input {
+  width: 124px;
+  height: 34px;
 }
 
 /* Toast */
@@ -2931,6 +3051,13 @@ code {
     right: auto;
     transform: none;
     max-width: calc(100vw - 96px);
+  }
+
+  .update-banner {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 20px);
+    right: auto;
+    left: 14px;
+    max-width: calc(100vw - 92px);
   }
 }
 

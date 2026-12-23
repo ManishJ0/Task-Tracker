@@ -1,12 +1,12 @@
-/* ReleaseTrack Offline Service Worker — In-Place Safe Updates */
-const CACHE_NAME = "releasetrack-cache-v6";
+/* ReleaseTrack Offline Service Worker — In-Place Safe Updates & Notifications */
+const CACHE_NAME = "releasetrack-cache-v7";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=6",
-  "./excel-import.js?v=6",
-  "./cloud-sync.js?v=6",
-  "./app.js?v=6",
+  "./styles.css?v=7",
+  "./excel-import.js?v=7",
+  "./cloud-sync.js?v=7",
+  "./app.js?v=7",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -18,8 +18,6 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
-  // Note: Do NOT force skipWaiting() during active sessions — app.js shows
-  // an "Update available — Tap to refresh" banner and sends SKIP_WAITING safely.
 });
 
 self.addEventListener("message", (event) => {
@@ -67,7 +65,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for HTML, CSS, JS, and manifest so fixes arrive seamlessly
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -80,5 +77,43 @@ self.addEventListener("fetch", (event) => {
       .catch(() =>
         req.mode === "navigate" ? caches.match("./index.html") : caches.match(req)
       )
+  );
+});
+
+// Handle notification click — focus existing tab or open target tab
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || "./";
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          client.navigate(targetUrl).catch(() => {});
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
+
+// Ready for future server-sent Web Push (VAPID)
+self.addEventListener("push", (event) => {
+  let payload = { title: "ReleaseTrack Reminder", body: "Check your release updates.", url: "./" };
+  try {
+    if (event.data) payload = { ...payload, ...event.data.json() };
+  } catch {
+    if (event.data) payload.body = event.data.text();
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "./icons/icon-192.png",
+      badge: "./icons/icon-192.png",
+      data: { url: payload.url || "./" },
+    })
   );
 });
