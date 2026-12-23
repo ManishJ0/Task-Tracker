@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "3.5.0";
+  const APP_VERSION = "3.5.1";
   const STORAGE_KEY = "releasetrack_state_v1";
   const THEME_KEY = "releasetrack_theme_v1";
   const SWIPE_HINT_KEY = "releasetrack_swipe_hint_v1";
@@ -1015,6 +1015,7 @@
     aiChatForm: document.getElementById("ai-chat-form"),
     aiChatInput: document.getElementById("ai-chat-input"),
     aiChatSend: document.getElementById("ai-chat-send"),
+    aiClearChatBtn: document.getElementById("ai-clear-chat-btn"),
     aiExtractInput: document.getElementById("ai-extract-input"),
     aiExtractBtn: document.getElementById("ai-extract-btn"),
     aiExtractPreview: document.getElementById("ai-extract-preview"),
@@ -4607,7 +4608,9 @@
     if (el.aiBackendSelect) el.aiBackendSelect.value = cfg.backend;
     if (el.aiSupaUrlWrap) el.aiSupaUrlWrap.hidden = cfg.backend !== "supabase";
     if (el.aiSupaUrlInput) el.aiSupaUrlInput.value = cfg.supabaseFnUrl || window.ReleaseAI.DEFAULT_SUPABASE_FN_URL;
-    if (el.aiBackendBadge) el.aiBackendBadge.textContent = cfg.backend === "supabase" ? "Supabase" : "Vercel";
+    if (el.aiBackendBadge) {
+      el.aiBackendBadge.textContent = cfg.backend === "supabase" ? "Supabase · Live" : "Vercel · Live";
+    }
   }
 
   function showAiError(msg) {
@@ -4616,23 +4619,211 @@
     el.aiError.hidden = !msg;
   }
 
-  function appendChatMsg(role, text) {
+  // Safe rich Markdown renderer — eliminates raw **** / ** / * and styles inline badges
+  function formatInlineMarkdown(escaped) {
+    let out = escaped;
+    // Strip stray empty bold markers like **** or ***
+    out = out.replace(/\*{3,}/g, "");
+    // Inline code first (protect content inside backticks)
+    out = out.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+    // Bold (**text**) and single-asterisk bold/emphasis (*text*)
+    out = out.replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
+    out = out.replace(/__([^_\n]+?)__/g, "<strong>$1</strong>");
+    out = out.replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=$|[\s.,;:!?)])/g, "$1<strong>$2</strong>");
+    // Clean any leftover unmatched double asterisks
+    out = out.replace(/\*\*/g, "");
+    // Subtle colored tags for key release words (outside HTML tags and <code>)
+    let inCode = false;
+    out = out
+      .split(/(<[^>]+>)/g)
+      .map((part) => {
+        if (part.startsWith("<")) {
+          if (/^<code\b/i.test(part)) inCode = true;
+          else if (/^<\/code>/i.test(part)) inCode = false;
+          return part;
+        }
+        if (inCode) return part;
+        return part
+          .replace(/\b(BLOCKER|BLOCKED)\b/gi, '<span class="ai-tag ai-tag-blocker">$1</span>')
+          .replace(/\b(UAT)\b/g, '<span class="ai-tag ai-tag-uat">$1</span>')
+          .replace(/\b(Preprod|PREPROD)\b/g, '<span class="ai-tag ai-tag-preprod">$1</span>')
+          .replace(/\b(Prod|PROD)\b/g, '<span class="ai-tag ai-tag-prod">$1</span>');
+      })
+      .join("");
+    return out;
+  }
+
+  function renderAiMarkdown(rawText) {
+    const clean = String(rawText || "")
+      .replace(/\r\n/g, "\n")
+      .replace(/\*{4,}/g, "")
+      .trim();
+    if (!clean) return "<p>No response received.</p>";
+
+    const lines = clean.split("\n");
+    const html = [];
+    let listType = null; // "ul" | "ol"
+
+    const closeList = () => {
+      if (listType) {
+        html.push(`</${listType}>`);
+        listType = null;
+      }
+    };
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        closeList();
+        continue;
+      }
+      // Headings
+      const hMatch = line.match(/^#{1,4}\s+(.*)$/);
+      if (hMatch) {
+        closeList();
+        html.push(`<h4>${formatInlineMarkdown(escapeHTML(hMatch[1].replace(/\*+/g, "").trim()))}</h4>`);
+        continue;
+      }
+      // Bullet list items (-, *, •)
+      const ulMatch = line.match(/^[-*•]\s+(.*)$/);
+      if (ulMatch) {
+        if (listType !== "ul") {
+          closeList();
+          listType = "ul";
+          html.push("<ul>");
+        }
+        html.push(`<li>${formatInlineMarkdown(escapeHTML(ulMatch[1]))}</li>`);
+        continue;
+      }
+      // Numbered list items
+      const olMatch = line.match(/^\d+[.)]\s+(.*)$/);
+      if (olMatch) {
+        if (listType !== "ol") {
+          closeList();
+          listType = "ol";
+          html.push("<ol>");
+        }
+        html.push(`<li>${formatInlineMarkdown(escapeHTML(olMatch[1]))}</li>`);
+        continue;
+      }
+      // Horizontal rule
+      if (/^[-*_]{3,}$/.test(line)) {
+        closeList();
+        continue;
+      }
+      // Standalone bold line as subheading
+      const boldHead = line.match(/^\*\*([^*]+)\*\*:?$/);
+      if (boldHead) {
+        closeList();
+        html.push(`<h4>${formatInlineMarkdown(escapeHTML(boldHead[1].trim()))}</h4>`);
+        continue;
+      }
+
+      closeList();
+      html.push(`<p>${formatInlineMarkdown(escapeHTML(line))}</p>`);
+    }
+    closeList();
+    return html.join("");
+  }
+
+  let aiThinkingTimer = null;
+  const THINKING_PHRASES = [
+    "Reading your live releases…",
+    "Checking blockers & owners…",
+    "Scanning sprints & timelines…",
+    "Drafting a clean summary…",
+  ];
+
+  function createTypingIndicator() {
+    const row = document.createElement("div");
+    row.className = "ai-row ai-row-bot";
+    row.id = "ai-typing-row";
+    row.innerHTML = `
+      <span class="ai-avatar is-thinking" aria-hidden="true">✦</span>
+      <div class="ai-typing-bubble">
+        <span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="ai-thinking-text">${THINKING_PHRASES[0]}</span>
+      </div>
+    `;
+    el.aiChatLog.appendChild(row);
+    el.aiChatLog.scrollTop = el.aiChatLog.scrollHeight;
+
+    let idx = 0;
+    clearInterval(aiThinkingTimer);
+    aiThinkingTimer = setInterval(() => {
+      idx = (idx + 1) % THINKING_PHRASES.length;
+      const label = row.querySelector(".ai-thinking-text");
+      if (label) label.textContent = THINKING_PHRASES[idx];
+    }, 1500);
+    return row;
+  }
+
+  function removeTypingIndicator() {
+    clearInterval(aiThinkingTimer);
+    aiThinkingTimer = null;
+    const node = document.getElementById("ai-typing-row");
+    if (node) node.remove();
+  }
+
+  function appendChatMsg(role, text, providerLabel = "") {
     if (!el.aiChatLog) return;
-    const div = document.createElement("div");
-    div.className = `ai-msg ${role === "user" ? "ai-msg-user" : "ai-msg-bot"}`;
-    div.textContent = text;
-    el.aiChatLog.appendChild(div);
+    const row = document.createElement("div");
+    row.className = `ai-row ${role === "user" ? "ai-row-user" : "ai-row-bot"}`;
+
+    if (role === "user") {
+      const bubble = document.createElement("div");
+      bubble.className = "ai-msg ai-msg-user";
+      bubble.textContent = text;
+      row.appendChild(bubble);
+    } else {
+      const avatar = document.createElement("span");
+      avatar.className = "ai-avatar";
+      avatar.setAttribute("aria-hidden", "true");
+      avatar.textContent = "✦";
+
+      const bubble = document.createElement("div");
+      bubble.className = "ai-msg ai-msg-bot";
+      bubble.innerHTML = renderAiMarkdown(text);
+
+      const footer = document.createElement("div");
+      footer.className = "ai-msg-footer";
+      const meta = document.createElement("span");
+      meta.textContent = providerLabel ? providerLabel : "ReleaseTrack AI";
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "ai-copy-btn";
+      copyBtn.textContent = "Copy";
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(String(text).replace(/\*{2,}/g, ""));
+          copyBtn.textContent = "Copied ✓";
+          setTimeout(() => (copyBtn.textContent = "Copy"), 1500);
+        } catch {
+          showToast("Copied unavailable");
+        }
+      });
+      footer.appendChild(meta);
+      footer.appendChild(copyBtn);
+      bubble.appendChild(footer);
+
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+    }
+
+    el.aiChatLog.appendChild(row);
     el.aiChatLog.scrollTop = el.aiChatLog.scrollHeight;
   }
 
   async function submitAiChat(question) {
     const q = String(question || "").trim();
-    if (!q || !window.ReleaseAI) return;
+    if (!q || !window.ReleaseAI || el.aiChatSend.disabled) return;
     showAiError("");
     appendChatMsg("user", q);
     el.aiChatInput.value = "";
     el.aiChatSend.disabled = true;
-    el.aiChatSend.textContent = "…";
+    el.aiChatInput.disabled = true;
+    createTypingIndicator();
+
     try {
       const res = await window.ReleaseAI.requestAI({
         mode: "chat",
@@ -4640,12 +4831,15 @@
         state,
         syncCfg: syncConfig,
       });
-      appendChatMsg("bot", res.text || "No response received.");
+      removeTypingIndicator();
+      appendChatMsg("bot", res.text || "No response received.", res.provider || "");
     } catch (err) {
+      removeTypingIndicator();
       showAiError(err?.message || "Could not reach AI backend.");
     } finally {
       el.aiChatSend.disabled = false;
-      el.aiChatSend.textContent = "Ask";
+      el.aiChatInput.disabled = false;
+      el.aiChatInput.focus();
     }
   }
 
@@ -4728,6 +4922,20 @@
       e.preventDefault();
       submitAiChat(el.aiChatInput.value);
     });
+
+    if (el.aiClearChatBtn) {
+      el.aiClearChatBtn.addEventListener("click", () => {
+        removeTypingIndicator();
+        el.aiChatLog.innerHTML = `
+          <div class="ai-row ai-row-bot">
+            <span class="ai-avatar" aria-hidden="true">✦</span>
+            <div class="ai-msg ai-msg-bot">
+              <p>Chat cleared! Ask me anything about your releases, blockers, sprints, or personal tasks.</p>
+            </div>
+          </div>`;
+        showAiError("");
+      });
+    }
 
     el.aiExtractBtn.addEventListener("click", async () => {
       const text = el.aiExtractInput.value.trim();

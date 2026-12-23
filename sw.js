@@ -1,13 +1,13 @@
 /* ReleaseTrack Offline Service Worker — In-Place Safe Updates & Notifications */
-const CACHE_NAME = "releasetrack-cache-v11";
+const CACHE_NAME = "releasetrack-cache-v12";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=11",
-  "./excel-import.js?v=11",
-  "./cloud-sync.js?v=11",
-  "./ai-copilot.js?v=11",
-  "./app.js?v=11",
+  "./styles.css?v=12",
+  "./excel-import.js?v=12",
+  "./cloud-sync.js?v=12",
+  "./ai-copilot.js?v=12",
+  "./app.js?v=12",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

@@ -16,7 +16,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="styles.css?v=11" />
+    <link rel="stylesheet" href="styles.css?v=12" />
   </head>
   <body>
     <!-- Ambient GPU-composited Aurora Background -->
@@ -1290,40 +1290,68 @@
 
     <!-- AI Copilot Modal (Ask AI + Paste-to-Task) -->
     <div id="ai-modal" class="modal-overlay" hidden>
-      <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
-        <div class="modal-header">
-          <h2 id="ai-modal-title" class="modal-title" style="display:flex;align-items:center;gap:8px">
-            <span>✨ ReleaseTrack AI Copilot</span>
-            <span id="ai-backend-badge" class="ver-pill">Vercel</span>
-          </h2>
-          <button class="icon-btn icon-btn-sm" type="button" data-close-modal="ai-modal" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
+      <div class="modal modal-lg modal-ai" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
+        <div class="ai-modal-header">
+          <div class="ai-brand">
+            <span class="ai-orb" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <path d="M12 2l2.1 6.4L20.5 10.5l-6.4 2.1L12 19l-2.1-6.4L3.5 10.5l6.4-2.1L12 2z" />
+              </svg>
+            </span>
+            <div>
+              <h2 id="ai-modal-title" class="ai-title">ReleaseTrack AI</h2>
+              <div class="ai-sub-row">
+                <span class="ai-live-dot" aria-hidden="true"></span>
+                <span id="ai-backend-badge" class="ai-backend-label">Vercel · Live</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px">
+            <button id="ai-clear-chat-btn" class="icon-btn icon-btn-sm" type="button" title="Clear chat" aria-label="Clear chat">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+              </svg>
+            </button>
+            <button class="icon-btn icon-btn-sm" type="button" data-close-modal="ai-modal" aria-label="Close">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
         </div>
 
-        <div class="subtab-switcher" role="tablist" aria-label="AI mode">
-          <button type="button" class="subtab-btn active" data-ai-mode="chat" role="tab" aria-selected="true">Ask AI</button>
-          <button type="button" class="subtab-btn" data-ai-mode="extract" role="tab" aria-selected="false">Paste-to-Task</button>
+        <div class="subtab-switcher ai-mode-switcher" role="tablist" aria-label="AI mode">
+          <button type="button" class="subtab-btn active" data-ai-mode="chat" role="tab" aria-selected="true">✨ Ask AI</button>
+          <button type="button" class="subtab-btn" data-ai-mode="extract" role="tab" aria-selected="false">📋 Paste-to-Task</button>
         </div>
 
         <div id="ai-error" class="inline-alert inline-alert-danger" hidden></div>
 
         <!-- Mode: Ask AI -->
         <div id="ai-panel-chat" class="ai-panel">
-          <div class="chip-row">
-            <button type="button" class="mini-date-chip" data-ai-prompt="What is currently blocking our next release and who owns it?">Blockers &amp; owners</button>
-            <button type="button" class="mini-date-chip" data-ai-prompt="Summarize our active sprint progress and risks.">Sprint summary</button>
-            <button type="button" class="mini-date-chip" data-ai-prompt="Give me a quick UAT, Preprod, and Prod readiness check.">Env readiness</button>
-            <button type="button" class="mini-date-chip" data-ai-prompt="What personal tasks should I prioritize today?">Personal today</button>
+          <div class="ai-prompts-scroll">
+            <button type="button" class="ai-prompt-chip" data-ai-prompt="What is currently blocking our next release and who owns it?">🔴 Blockers &amp; owners</button>
+            <button type="button" class="ai-prompt-chip" data-ai-prompt="Summarize our active sprint progress and risks.">⚡ Sprint summary</button>
+            <button type="button" class="ai-prompt-chip" data-ai-prompt="Give me a quick UAT, Preprod, and Prod readiness check.">🚀 Env readiness</button>
+            <button type="button" class="ai-prompt-chip" data-ai-prompt="What personal tasks should I prioritize today?">✅ Personal today</button>
           </div>
           <div id="ai-chat-log" class="ai-chat-log">
-            <div class="ai-msg ai-msg-bot">Ask anything about your UAT / Preprod / Prod blockers, bugs, CRs, sprints, or personal tasks — I read your live workspace directly.</div>
+            <div class="ai-row ai-row-bot">
+              <span class="ai-avatar" aria-hidden="true">✦</span>
+              <div class="ai-msg ai-msg-bot">
+                <p>Hi! I can analyze your live <strong>UAT</strong>, <strong>Preprod</strong>, and <strong>Prod</strong> releases, blockers, sprints, and personal tasks. Tap a prompt above or ask anything below.</p>
+              </div>
+            </div>
           </div>
           <form id="ai-chat-form" class="ai-input-row" autocomplete="off">
-            <input id="ai-chat-input" class="input-control" type="text" placeholder="Ask about your releases, sprints, or tasks…" maxlength="1500" />
-            <button id="ai-chat-send" type="submit" class="btn btn-primary btn-sm">Ask</button>
+            <input id="ai-chat-input" class="ai-composer-input" type="text" placeholder="Ask ReleaseTrack AI anything…" maxlength="1500" />
+            <button id="ai-chat-send" type="submit" class="ai-send-btn" aria-label="Send message">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+            </button>
           </form>
         </div>
 
@@ -1360,9 +1388,9 @@
       <button id="toast-action" class="toast-action" type="button" hidden></button>
     </div>
 
-    <script src="excel-import.js?v=11"></script>
-    <script src="cloud-sync.js?v=11"></script>
-    <script src="ai-copilot.js?v=11"></script>
-    <script src="app.js?v=11"></script>
+    <script src="excel-import.js?v=12"></script>
+    <script src="cloud-sync.js?v=12"></script>
+    <script src="ai-copilot.js?v=12"></script>
+    <script src="app.js?v=12"></script>
   </body>
 </html>
