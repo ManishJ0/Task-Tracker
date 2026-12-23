@@ -16,7 +16,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="styles.css?v=7" />
+    <link rel="stylesheet" href="styles.css?v=8" />
   </head>
   <body>
     <!-- Ambient GPU-composited Aurora Background -->
@@ -494,11 +494,27 @@
             </div>
             <div class="field">
               <label for="detail-start" class="field-label">Start Date</label>
-              <input id="detail-start" class="input-control" type="date" />
+              <div class="date-input-wrap">
+                <input id="detail-start" class="input-control" type="date" />
+                <button type="button" class="cal-trigger-btn" data-open-cal="detail-start" title="Pick from calendar" aria-label="Pick start date from calendar">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="3" />
+                    <path d="M16 2v4M8 2v4M3 10h18" />
+                  </svg>
+                </button>
+              </div>
             </div>
             <div class="field span-2">
               <label for="detail-target" class="field-label">Target / Timeline Date</label>
-              <input id="detail-target" class="input-control" type="date" />
+              <div class="date-input-wrap">
+                <input id="detail-target" class="input-control" type="date" />
+                <button type="button" class="cal-trigger-btn" data-open-cal="detail-target" title="Pick from calendar" aria-label="Pick target date from calendar">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="3" />
+                    <path d="M16 2v4M8 2v4M3 10h18" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -585,12 +601,41 @@
             </div>
             <div class="field">
               <label for="add-start-input" class="field-label">Start Date</label>
-              <input id="add-start-input" class="input-control" type="date" />
+              <div class="date-input-wrap">
+                <input id="add-start-input" class="input-control" type="date" />
+                <button type="button" class="cal-trigger-btn" data-open-cal="add-start-input" title="Pick start date from calendar" aria-label="Pick start date from calendar">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="3" />
+                    <path d="M16 2v4M8 2v4M3 10h18" />
+                  </svg>
+                </button>
+              </div>
             </div>
             <div class="field">
               <label for="add-target-input" class="field-label">Target Date</label>
-              <input id="add-target-input" class="input-control" type="date" />
+              <div class="date-input-wrap">
+                <input id="add-target-input" class="input-control" type="date" />
+                <button type="button" class="cal-trigger-btn" data-open-cal="add-target-input" title="Pick target date from calendar" aria-label="Pick target date from calendar">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="3" />
+                    <path d="M16 2v4M8 2v4M3 10h18" />
+                  </svg>
+                </button>
+              </div>
             </div>
+          </div>
+
+          <div class="sheet-section">
+            <div class="cal-inline-head">
+              <span class="field-label">Quick Calendar (Target Date)</span>
+              <div class="chip-row" style="gap:5px">
+                <button type="button" class="mini-date-chip" data-add-quick-date="today">Today</button>
+                <button type="button" class="mini-date-chip" data-add-quick-date="tomorrow">Tomorrow</button>
+                <button type="button" class="mini-date-chip" data-add-quick-date="3d">+3d</button>
+                <button type="button" class="mini-date-chip" data-add-quick-date="7d">+1w</button>
+              </div>
+            </div>
+            <div id="add-inline-calendar" class="inline-cal-card" aria-label="Pick target date"></div>
           </div>
 
           <button type="submit" class="btn btn-primary sheet-submit">Save Item</button>
@@ -980,6 +1025,28 @@
       </div>
     </div>
 
+    <!-- Interactive Calendar Picker Modal -->
+    <div id="calendar-modal" class="modal-overlay" hidden>
+      <div class="modal modal-cal" role="dialog" aria-modal="true" aria-labelledby="calendar-modal-title">
+        <div class="modal-header">
+          <h2 id="calendar-modal-title" class="modal-title">Pick Date</h2>
+          <button class="icon-btn icon-btn-sm" type="button" data-close-modal="calendar-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="chip-row" style="gap:6px">
+          <button type="button" class="mini-date-chip" data-cal-quick="today">Today</button>
+          <button type="button" class="mini-date-chip" data-cal-quick="tomorrow">Tomorrow</button>
+          <button type="button" class="mini-date-chip" data-cal-quick="3d">+3 days</button>
+          <button type="button" class="mini-date-chip" data-cal-quick="7d">+1 week</button>
+          <button type="button" class="mini-date-chip" data-cal-quick="clear">Clear</button>
+        </div>
+        <div id="modal-calendar-grid" class="inline-cal-card"></div>
+      </div>
+    </div>
+
     <!-- In-Place Update Available Banner -->
     <div id="update-banner" class="update-banner" role="status" aria-live="polite" hidden>
       <div class="update-banner-text">
@@ -998,8 +1065,8 @@
       <button id="toast-action" class="toast-action" type="button" hidden></button>
     </div>
 
-    <script src="excel-import.js?v=7"></script>
-    <script src="cloud-sync.js?v=7"></script>
-    <script src="app.js?v=7"></script>
+    <script src="excel-import.js?v=8"></script>
+    <script src="cloud-sync.js?v=8"></script>
+    <script src="app.js?v=8"></script>
   </body>
 </html>

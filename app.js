@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "3.3.0";
+  const APP_VERSION = "3.3.1";
   const STORAGE_KEY = "releasetrack_state_v1";
   const THEME_KEY = "releasetrack_theme_v1";
   const SWIPE_HINT_KEY = "releasetrack_swipe_hint_v1";
@@ -778,6 +778,11 @@
     notifPersonalToggle: document.getElementById("notif-personal-toggle"),
     notifDigestTime: document.getElementById("notif-digest-time"),
     notifTestBtn: document.getElementById("notif-test-btn"),
+    // Interactive Calendar Picker
+    addInlineCalendar: document.getElementById("add-inline-calendar"),
+    calendarModal: document.getElementById("calendar-modal"),
+    calendarModalTitle: document.getElementById("calendar-modal-title"),
+    modalCalendarGrid: document.getElementById("modal-calendar-grid"),
   };
 
   // --- Lookups ---
@@ -1821,6 +1826,9 @@
     el.addVersionSelect.value =
       ui.versionFilter !== "all" ? ui.versionFilter : state.versions[0]?.id || "";
     syncAddChips();
+    const baseD = parseISO(el.addTargetInput.value) || new Date();
+    inlineCalMonth = { year: baseD.getFullYear(), month: baseD.getMonth() };
+    renderInlineAddCalendar();
     el.addItemSheet.hidden = false;
     el.fabAdd.classList.add("is-open");
     setTimeout(() => el.addTitleInput.focus(), 80);
@@ -3572,12 +3580,217 @@
     });
   }
 
+  // --- Interactive Month Calendar Picker (with UAT/Preprod/Prod milestone dots) ---
+  let inlineCalMonth = { year: new Date().getFullYear(), month: new Date().getMonth() };
+  let modalCalState = { inputId: null, year: new Date().getFullYear(), month: new Date().getMonth() };
+
+  function buildMilestoneDotMap() {
+    const map = {};
+    state.versions.forEach((v) => {
+      if (v.uatDate) {
+        if (!map[v.uatDate]) map[v.uatDate] = new Set();
+        map[v.uatDate].add("uat");
+      }
+      if (v.preprodDate) {
+        if (!map[v.preprodDate]) map[v.preprodDate] = new Set();
+        map[v.preprodDate].add("preprod");
+      }
+      if (v.prodDate) {
+        if (!map[v.prodDate]) map[v.prodDate] = new Set();
+        map[v.prodDate].add("prod");
+      }
+    });
+    return map;
+  }
+
+  function renderCalendarWidget(container, year, month, selectedISO, rangeStartISO, rangeEndISO, onPick, onShift) {
+    const today = todayISO();
+    const dotMap = buildMilestoneDotMap();
+    const monthLabel = new Date(year, month, 1).toLocaleDateString(undefined, {
+      month: "long",
+      year: "numeric",
+    });
+
+    const firstDay = new Date(year, month, 1);
+    const startOffset = firstDay.getDay(); // 0 = Sun
+    const gridStart = new Date(year, month, 1 - startOffset);
+
+    const weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+      .map((w) => `<div class="cal-weekday">${w}</div>`)
+      .join("");
+
+    const cells = [];
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+      const iso = toISODate(d);
+      const isOther = d.getMonth() !== month;
+      const isToday = iso === today;
+      const isSel = iso === selectedISO || iso === rangeStartISO || iso === rangeEndISO;
+      const inRange =
+        rangeStartISO && rangeEndISO && rangeStartISO < rangeEndISO && iso > rangeStartISO && iso < rangeEndISO;
+      const dots = dotMap[iso]
+        ? `<div class="cal-dots">${Array.from(dotMap[iso])
+            .map((env) => `<span class="cal-dot cal-dot-${env}"></span>`)
+            .join("")}</div>`
+        : "";
+      cells.push(
+        `<button type="button" class="cal-day ${isOther ? "is-other-month" : ""} ${isToday ? "is-today" : ""} ${inRange ? "is-in-range" : ""} ${isSel ? "is-selected" : ""}" data-cal-iso="${iso}" aria-label="${iso}">${d.getDate()}${dots}</button>`
+      );
+    }
+
+    container.innerHTML = `
+      <div class="cal-nav-row">
+        <button type="button" class="cal-nav-btn" data-cal-shift="-1" aria-label="Previous month">‹</button>
+        <span class="cal-month-label">${escapeHTML(monthLabel)}</span>
+        <button type="button" class="cal-nav-btn" data-cal-shift="1" aria-label="Next month">›</button>
+      </div>
+      <div class="cal-weekdays">${weekdays}</div>
+      <div class="cal-grid">${cells.join("")}</div>
+      <div class="cal-legend">
+        <span><i class="cal-dot cal-dot-uat"></i> UAT</span>
+        <span><i class="cal-dot cal-dot-preprod"></i> Preprod</span>
+        <span><i class="cal-dot cal-dot-prod"></i> Prod</span>
+      </div>
+    `;
+
+    container.onclick = (e) => {
+      const shiftBtn = e.target.closest("[data-cal-shift]");
+      if (shiftBtn) {
+        onShift(Number(shiftBtn.dataset.calShift));
+        return;
+      }
+      const dayBtn = e.target.closest("[data-cal-iso]");
+      if (dayBtn) {
+        onPick(dayBtn.dataset.calIso);
+      }
+    };
+  }
+
+  function renderInlineAddCalendar() {
+    if (!el.addInlineCalendar) return;
+    renderCalendarWidget(
+      el.addInlineCalendar,
+      inlineCalMonth.year,
+      inlineCalMonth.month,
+      el.addTargetInput.value,
+      el.addStartInput.value,
+      el.addTargetInput.value,
+      (iso) => {
+        el.addTargetInput.value = iso;
+        if (el.addStartInput.value && iso < el.addStartInput.value) {
+          el.addStartInput.value = iso;
+        }
+        renderInlineAddCalendar();
+      },
+      (delta) => {
+        const next = new Date(inlineCalMonth.year, inlineCalMonth.month + delta, 1);
+        inlineCalMonth = { year: next.getFullYear(), month: next.getMonth() };
+        renderInlineAddCalendar();
+      }
+    );
+  }
+
+  function renderModalCalendar() {
+    if (!el.modalCalendarGrid || !modalCalState.inputId) return;
+    const input = document.getElementById(modalCalState.inputId);
+    const val = input ? input.value : "";
+    renderCalendarWidget(
+      el.modalCalendarGrid,
+      modalCalState.year,
+      modalCalState.month,
+      val,
+      "",
+      "",
+      (iso) => {
+        if (input) {
+          input.value = iso;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        if (modalCalState.inputId === "add-target-input" || modalCalState.inputId === "add-start-input") {
+          renderInlineAddCalendar();
+        }
+        closeModal("calendar-modal");
+      },
+      (delta) => {
+        const next = new Date(modalCalState.year, modalCalState.month + delta, 1);
+        modalCalState.year = next.getFullYear();
+        modalCalState.month = next.getMonth();
+        renderModalCalendar();
+      }
+    );
+  }
+
+  function openCalendarModal(inputId) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const base = parseISO(input.value) || new Date();
+    modalCalState = { inputId, year: base.getFullYear(), month: base.getMonth() };
+    const isStart = inputId.includes("start");
+    el.calendarModalTitle.textContent = isStart ? "Pick Start Date" : "Pick Target Date";
+    renderModalCalendar();
+    openModal("calendar-modal");
+  }
+
+  function bindCalendarEvents() {
+    document.addEventListener("click", (e) => {
+      const trigger = e.target.closest("[data-open-cal]");
+      if (trigger) {
+        openCalendarModal(trigger.dataset.openCal);
+        return;
+      }
+      const addQuick = e.target.closest("[data-add-quick-date]");
+      if (addQuick) {
+        const m = addQuick.dataset.addQuickDate;
+        const today = todayISO();
+        const iso =
+          m === "today" ? today : m === "tomorrow" ? addDays(today, 1) : m === "3d" ? addDays(today, 3) : addDays(today, 7);
+        el.addTargetInput.value = iso;
+        const d = parseISO(iso);
+        if (d) inlineCalMonth = { year: d.getFullYear(), month: d.getMonth() };
+        renderInlineAddCalendar();
+        return;
+      }
+      const calQuick = e.target.closest("[data-cal-quick]");
+      if (calQuick && modalCalState.inputId) {
+        const input = document.getElementById(modalCalState.inputId);
+        const m = calQuick.dataset.calQuick;
+        const today = todayISO();
+        const iso =
+          m === "clear"
+            ? ""
+            : m === "today"
+              ? today
+              : m === "tomorrow"
+                ? addDays(today, 1)
+                : m === "3d"
+                  ? addDays(today, 3)
+                  : addDays(today, 7);
+        if (input) {
+          input.value = iso;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        if (modalCalState.inputId === "add-target-input" || modalCalState.inputId === "add-start-input") {
+          renderInlineAddCalendar();
+        }
+        closeModal("calendar-modal");
+      }
+    });
+
+    el.addStartInput.addEventListener("change", renderInlineAddCalendar);
+    el.addTargetInput.addEventListener("change", () => {
+      const d = parseISO(el.addTargetInput.value);
+      if (d) inlineCalMonth = { year: d.getFullYear(), month: d.getMonth() };
+      renderInlineAddCalendar();
+    });
+  }
+
   // --- Boot ---
   initTheme();
   initInstallUI();
   bindEvents();
   bindUpdateAndSyncEvents();
   bindNewFeatureEvents();
+  bindCalendarEvents();
   handleLaunchParams();
   render();
   refreshNotifUI();
