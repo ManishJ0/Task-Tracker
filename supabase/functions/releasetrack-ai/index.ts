@@ -136,7 +136,7 @@ async function callLLM(prompt: { system: string; user: string; jsonMode: boolean
   }
 
   if (geminiKey) {
-    const model = customModel || "gemini-2.5-flash";
+    const model = customModel || "gemini-3.5-flash-lite";
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
     const r = await fetch(url, {
       method: "POST",
